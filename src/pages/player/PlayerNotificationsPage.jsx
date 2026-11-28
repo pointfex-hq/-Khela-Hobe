@@ -258,7 +258,7 @@ export const PlayerNotificationsPage = () => {
               {
                 key: 'emailSafety',
                 title: 'Safety & Guardian Link Alerts',
-                desc: 'Receive email alerts whenever a guardian initiates or updates a Safety ID link.',
+                desc: 'Receive email alerts whenever a guardian initiates or updates a User ID link.',
               },
             ].map((item) => (
               <label
@@ -330,7 +330,7 @@ export const PlayerNotificationsPage = () => {
                       {req.guardianName} ({req.relationship})
                     </p>
                     <p className="font-body text-xs text-light-muted dark:text-dark-muted">
-                      {req.guardianEmail || req.guardianPhone || 'Requested access via your Safety ID'}
+                      {req.guardianEmail || req.guardianPhone || 'Requested access via your User ID'}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">

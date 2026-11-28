@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
+import { Html5Qrcode } from 'html5-qrcode';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faArrowLeft,
@@ -15,6 +16,9 @@ import {
   faUserXmark,
   faClockRotateLeft,
   faStar,
+  faQrcode,
+  faCamera,
+  faKey,
 } from '@fortawesome/free-solid-svg-icons';
 import { participantService } from '../../services/endpoints/participantService';
 import { matchService } from '../../services/endpoints/matchService';
@@ -51,6 +55,18 @@ export const ParticipantManagementPage = () => {
   const [chatOpen, setChatOpen] = useState(false);
   const [ratingTarget, setRatingTarget] = useState(null);
 
+  // Quick match pass OTP & QR check-in state
+  const [passCodeInput, setPassCodeInput] = useState('');
+  const [verifyingPass, setVerifyingPass] = useState(false);
+  const [passVerifyResult, setPassVerifyResult] = useState(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [cameraError, setCameraError] = useState('');
+  const scannerRef = useRef(null);
+  const scanBusyRef = useRef(false);
+  const [checkInTarget, setCheckInTarget] = useState(null);
+  const [playerOtpInput, setPlayerOtpInput] = useState('');
+  const [confirmingPlayerPass, setConfirmingPlayerPass] = useState(false);
+
   const loadData = async () => {
     if (!matchId) {
       setLoading(false);
@@ -79,6 +95,116 @@ export const ParticipantManagementPage = () => {
   useEffect(() => {
     loadData();
   }, [matchId]);
+
+  const stopCameraScanner = async () => {
+    if (scannerRef.current) {
+      try {
+        if (scannerRef.current.isScanning) {
+          await scannerRef.current.stop();
+        }
+        await scannerRef.current.clear();
+      } catch {
+        // Ignore cleanup noise
+      }
+      scannerRef.current = null;
+    }
+    setScannerOpen(false);
+  };
+
+  const handleVerifyQuickPass = async (codeOverride) => {
+    const code = (codeOverride || passCodeInput).trim();
+    if (!code || !matchId) {
+      toastService.error('Enter or scan a player pass OTP / QR code.');
+      return;
+    }
+    setVerifyingPass(true);
+    try {
+      const res = await matchService.verifyMatchPass(matchId, code);
+      setPassVerifyResult(res);
+      if (res.status === 'CHECKED_IN_SUCCESS') {
+        toastService.success(res.message || 'Player pass confirmed & checked in!');
+        setPassCodeInput('');
+        await loadData();
+      } else {
+        toastService.error(res.message || 'Invalid or expired match pass.');
+      }
+    } catch (err) {
+      toastService.error(err?.message || 'Could not verify match pass.');
+    } finally {
+      setVerifyingPass(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!scannerOpen) return undefined;
+    let cancelled = false;
+    setCameraError('');
+
+    const startCamera = async () => {
+      try {
+        const scanner = new Html5Qrcode('kh-match-qr-reader');
+        scannerRef.current = scanner;
+        await scanner.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          async (decodedText) => {
+            if (scanBusyRef.current || cancelled) return;
+            scanBusyRef.current = true;
+            await stopCameraScanner();
+            await handleVerifyQuickPass(decodedText);
+            setTimeout(() => {
+              scanBusyRef.current = false;
+            }, 800);
+          },
+          () => {}
+        );
+      } catch (err) {
+        if (!cancelled) {
+          setCameraError(
+            err?.message ||
+              'Camera access unavailable. Ask the player for their 6-digit pass code and enter it manually.'
+          );
+          setScannerOpen(false);
+        }
+      }
+    };
+
+    startCamera();
+    return () => {
+      cancelled = true;
+      if (scannerRef.current) {
+        const inst = scannerRef.current;
+        scannerRef.current = null;
+        inst.isScanning && inst.stop().catch(() => {});
+      }
+    };
+  }, [scannerOpen]);
+
+  const handleConfirmPlayerOtp = async (e) => {
+    e.preventDefault();
+    if (!checkInTarget || !playerOtpInput.trim()) {
+      toastService.error('Please enter the 6-digit pass code from the player.');
+      return;
+    }
+    setConfirmingPlayerPass(true);
+    try {
+      const res = await participantService.checkInParticipant(
+        matchId,
+        checkInTarget.id,
+        playerOtpInput.trim()
+      );
+      if (res?.success) {
+        toastService.success(`${checkInTarget.name} confirmed & checked in!`);
+        setCheckInTarget(null);
+        setPlayerOtpInput('');
+        await loadData();
+      }
+    } catch (err) {
+      toastService.error(err?.message || 'Pass code did not match.');
+    } finally {
+      setConfirmingPlayerPass(false);
+    }
+  };
 
   const handleToggleNoShow = async (participant) => {
     const isCurrentlyNoShow = String(participant.status).toUpperCase() === 'NO_SHOW';
@@ -213,6 +339,91 @@ export const ParticipantManagementPage = () => {
 
       {/* Main Roster Container (Lines 292-357) */}
       <main className="max-w-6xl w-full mx-auto flex flex-col gap-6">
+        {/* Quick Match One-Time Pass Verification & QR Scanner */}
+        <section className="rounded-lg bg-light-surface dark:bg-dark-surface border border-primary/40 p-4 sm:p-5 flex flex-col gap-3 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="font-headline text-base font-bold flex items-center gap-2">
+                <FontAwesomeIcon icon={faQrcode} className="text-primary" />
+                <span>Quick Match Pass Check-In (OTP / QR)</span>
+              </h2>
+              <p className="font-body text-xs text-light-muted dark:text-dark-muted">
+                Ask the player for their 6-digit secret pass OTP or scan their QR code to confirm attendance before the match ends.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => (scannerOpen ? stopCameraScanner() : setScannerOpen(true))}
+              className={`shrink-0 px-3.5 py-2 rounded-md border font-label text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+                scannerOpen
+                  ? 'bg-secondary text-on-secondary border-secondary'
+                  : 'border-primary text-primary hover:bg-primary/10'
+              }`}
+            >
+              <FontAwesomeIcon icon={faCamera} />
+              <span>{scannerOpen ? 'Stop QR Scanner' : 'Scan Player QR'}</span>
+            </button>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleVerifyQuickPass();
+            }}
+            className="flex flex-col sm:flex-row gap-2.5"
+          >
+            <input
+              type="text"
+              value={passCodeInput}
+              onChange={(e) => setPassCodeInput(e.target.value.toUpperCase())}
+              placeholder="Enter 6-digit OTP (e.g. 482915) or Pass ID (KH-MP-...)"
+              className="flex-1 px-3.5 py-2 rounded-md bg-light-background dark:bg-dark-background border border-light-border dark:border-dark-border font-mono text-xs sm:text-sm uppercase focus:outline-none focus:ring-2 focus:ring-primary"
+            />
+            <button
+              type="submit"
+              disabled={verifyingPass}
+              className="px-4 py-2 rounded-md bg-primary text-on-primary font-label text-xs font-semibold hover:opacity-90 disabled:opacity-50"
+            >
+              {verifyingPass ? 'Checking...' : 'Match Code & Confirm Player'}
+            </button>
+          </form>
+
+          {cameraError && (
+            <p className="text-xs text-error bg-error/10 border border-error/30 rounded p-2.5">
+              {cameraError}
+            </p>
+          )}
+
+          {scannerOpen && (
+            <div className="rounded-md border border-primary/40 bg-light-background dark:bg-dark-background p-3 flex flex-col items-center gap-2">
+              <p className="text-xs font-label font-semibold text-primary">
+                Aim camera at player&apos;s Quick Match Pass QR code
+              </p>
+              <div id="kh-match-qr-reader" className="w-full max-w-xs rounded overflow-hidden" />
+            </div>
+          )}
+
+          {passVerifyResult && (
+            <div
+              className={`p-3 rounded-md border text-xs flex items-center justify-between gap-2 ${
+                passVerifyResult.status === 'CHECKED_IN_SUCCESS'
+                  ? 'bg-success/10 border-success/40 text-success'
+                  : 'bg-error/10 border-error/40 text-error'
+              }`}
+            >
+              <span>
+                <strong>{passVerifyResult.status}:</strong> {passVerifyResult.message}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPassVerifyResult(null)}
+                className="underline font-semibold shrink-0"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+        </section>
         {loading ? (
           <div className="py-16 flex justify-center">
             <LoadingSpinner size="lg" message="Loading match roster..." />
@@ -269,9 +480,13 @@ export const ParticipantManagementPage = () => {
                         <span className="px-2.5 py-0.5 rounded-full bg-error/15 text-error font-label text-xs font-semibold shrink-0">
                           No-Show
                         </span>
-                      ) : (
+                      ) : p.checkedIn ? (
                         <span className="px-2.5 py-0.5 rounded-full bg-success text-on-success font-label text-xs font-semibold shrink-0">
-                          Confirmed
+                          Pass Verified
+                        </span>
+                      ) : (
+                        <span className="px-2.5 py-0.5 rounded-full bg-warning/15 text-warning font-label text-xs font-semibold shrink-0">
+                          Pass Active
                         </span>
                       )}
                     </div>
@@ -283,11 +498,26 @@ export const ParticipantManagementPage = () => {
                         </span>
                         <StarSummaryBadge average={p.stats?.ratingAvg} count={p.stats?.ratingCount} />
                       </div>
-                      <span className="tabular-nums">Joined {p.joinedAt}</span>
+                      <span className="tabular-nums">
+                        {p.passToken ? `${p.passToken} • ` : ''}Joined {p.joinedAt}
+                      </span>
                     </div>
 
                     {!isHost && (
                       <div className="flex flex-wrap items-center gap-2">
+                        {!p.checkedIn && !isNoShow && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCheckInTarget(p);
+                              setPlayerOtpInput('');
+                            }}
+                            className="px-2.5 py-1.5 rounded bg-primary text-on-primary font-label text-xs font-semibold flex items-center gap-1"
+                          >
+                            <FontAwesomeIcon icon={faKey} className="text-[10px]" />
+                            <span>Verify Pass</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => setRatingTarget(p)}
@@ -428,10 +658,28 @@ export const ParticipantManagementPage = () => {
                             <span className="px-2.5 py-1 rounded-full bg-error/15 text-error font-label text-label-sm font-semibold">
                               Did Not Show Up
                             </span>
+                          ) : p.checkedIn ? (
+                            <div className="flex flex-col gap-0.5">
+                              <span className="self-start px-2.5 py-1 rounded-full bg-success text-on-success font-label text-label-sm font-semibold">
+                                Pass Verified
+                              </span>
+                              {p.passToken && (
+                                <span className="font-mono text-[10px] text-light-muted dark:text-dark-muted">
+                                  {p.passToken}
+                                </span>
+                              )}
+                            </div>
                           ) : (
-                            <span className="px-2.5 py-1 rounded-full bg-success text-on-success font-label text-label-sm font-semibold">
-                              Confirmed
-                            </span>
+                            <div className="flex flex-col gap-0.5">
+                              <span className="self-start px-2.5 py-1 rounded-full bg-warning/15 text-warning font-label text-label-sm font-semibold">
+                                Pass Active
+                              </span>
+                              {p.passToken && (
+                                <span className="font-mono text-[10px] text-light-muted dark:text-dark-muted">
+                                  {p.passToken}
+                                </span>
+                              )}
+                            </div>
                           )}
                         </td>
 
@@ -448,6 +696,19 @@ export const ParticipantManagementPage = () => {
                             </span>
                           ) : (
                             <div className="inline-flex flex-wrap justify-end items-center gap-2.5">
+                              {!p.checkedIn && !isNoShow && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setCheckInTarget(p);
+                                    setPlayerOtpInput('');
+                                  }}
+                                  className="px-2.5 py-1 rounded bg-primary text-on-primary font-label text-xs font-semibold hover:opacity-90 inline-flex items-center gap-1"
+                                >
+                                  <FontAwesomeIcon icon={faKey} className="text-[10px]" />
+                                  <span>Verify Pass</span>
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => setRatingTarget(p)}
@@ -682,6 +943,50 @@ export const ParticipantManagementPage = () => {
         contextRole="ORGANIZER_TO_PLAYER"
         onSubmitted={loadData}
       />
+
+      {/* Ask Player for Secret OTP Pass Modal */}
+      <Modal
+        isOpen={Boolean(checkInTarget)}
+        onClose={() => setCheckInTarget(null)}
+        title={checkInTarget ? `Verify Pass for ${checkInTarget.name}` : 'Verify Quick Match Pass'}
+        maxWidth="max-w-sm"
+      >
+        {checkInTarget && (
+          <form onSubmit={handleConfirmPlayerOtp} className="flex flex-col gap-4">
+            <p className="font-body text-xs text-light-muted dark:text-dark-muted">
+              Ask <strong>{checkInTarget.name}</strong> for the 6-digit secret OTP shown on their Quick Match Pass ({checkInTarget.passToken || 'Active Pass'}).
+            </p>
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-xs font-semibold">6-Digit Player Pass OTP</span>
+              <input
+                type="text"
+                autoFocus
+                required
+                value={playerOtpInput}
+                onChange={(e) => setPlayerOtpInput(e.target.value.toUpperCase())}
+                placeholder="e.g. 482915"
+                className="px-3.5 py-2.5 rounded-md bg-light-background dark:bg-dark-background border border-light-border dark:border-dark-border font-mono text-base tracking-widest text-center uppercase focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+            </label>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCheckInTarget(null)}
+                className="px-4 py-2 rounded-md border border-light-border dark:border-dark-border text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={confirmingPlayerPass}
+                className="px-4 py-2 rounded-md bg-primary text-on-primary text-xs font-semibold hover:opacity-90 disabled:opacity-50"
+              >
+                {confirmingPlayerPass ? 'Verifying...' : 'Match & Confirm'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 };

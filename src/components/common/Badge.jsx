@@ -8,11 +8,11 @@ export const Badge = ({
   className = '',
 }) => {
   const variantStyles = {
-    primary: 'bg-primary/15 text-primary border-primary/30',
-    secondary: 'bg-secondary/15 text-secondary border-secondary/30',
-    success: 'bg-success/15 text-success border-success/30',
-    warning: 'bg-warning/15 text-warning border-warning/30',
-    error: 'bg-error/15 text-error border-error/30',
+    primary: 'bg-primary/20 text-[#156338] dark:bg-primary/15 dark:text-primary border-[#156338]/30 dark:border-primary/30',
+    secondary: 'bg-secondary/15 text-secondary dark:text-[#6EE7B7] border-secondary/30',
+    success: 'bg-emerald-500/15 text-emerald-800 dark:bg-success/15 dark:text-success border-emerald-600/30 dark:border-success/30',
+    warning: 'bg-amber-500/15 text-amber-800 dark:bg-warning/15 dark:text-warning border-amber-600/30 dark:border-warning/30',
+    error: 'bg-error/15 text-red-700 dark:text-error border-error/35',
     neutral: 'bg-light-surface-elevated dark:bg-dark-surface-elevated text-light-muted dark:text-dark-muted border-light-border dark:border-dark-border',
   };
 

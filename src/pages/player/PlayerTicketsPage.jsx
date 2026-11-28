@@ -20,6 +20,7 @@ import {
   faInfoCircle,
 } from '@fortawesome/free-solid-svg-icons';
 import { ticketService } from '../../services/endpoints/ticketService';
+import { matchService } from '../../services/endpoints/matchService';
 import { ROUTES } from '../../constants/routes';
 import { toastService } from '../../components/feedback/toastService';
 import Button from '../../components/common/Button';
@@ -31,12 +32,14 @@ import ConfirmationDialog from '../../components/feedback/ConfirmationDialog';
 import QrCodeCanvas from '../../components/common/QrCodeCanvas';
 import Pagination from '../../components/common/Pagination';
 import { downloadTicketPassPdf } from '../../utils/ticketPdfGenerator';
+import { formatDateTimeDhaka } from '../../utils/formatters';
 
 export const PlayerTicketsPage = () => {
   const navigate = useNavigate();
   const [tickets, setTickets] = useState([]);
+  const [matchPasses, setMatchPasses] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('upcoming'); // 'all', 'upcoming', 'used', 'cancelled'
+  const [activeTab, setActiveTab] = useState('upcoming'); // 'all', 'upcoming', 'matches', 'used', 'cancelled'
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
@@ -52,14 +55,18 @@ export const PlayerTicketsPage = () => {
   const fetchTickets = async (targetPage = page) => {
     setLoading(true);
     try {
-      const res = await ticketService.getMyTickets({
-        page: targetPage - 1,
-        size: 6,
-      });
+      const [res, passesRes] = await Promise.all([
+        ticketService.getMyTickets({
+          page: targetPage - 1,
+          size: 6,
+        }),
+        matchService.getMyMatchPasses().catch(() => ({ data: [] })),
+      ]);
       if (res.success) {
         setTickets(res.data || []);
         setTotalPages(res.totalPages || 1);
       }
+      setMatchPasses(passesRes?.data || []);
     } catch (err) {
       console.error('Failed to load tickets', err);
     } finally {
@@ -156,6 +163,21 @@ export const PlayerTicketsPage = () => {
       <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
         <button
           type="button"
+          onClick={() => setActiveTab('matches')}
+          className={`px-4 py-2 rounded-full font-label text-xs sm:text-sm whitespace-nowrap transition-colors flex items-center gap-1.5 ${
+            activeTab === 'matches'
+              ? 'bg-primary text-on-primary font-bold shadow-sm'
+              : 'bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border text-light-muted dark:text-dark-muted hover:text-light-on-surface dark:hover:text-dark-on-surface'
+          }`}
+        >
+          <span>Quick Match Passes</span>
+          <span className="w-5 h-5 rounded-full bg-light-background/20 dark:bg-dark-background/20 flex items-center justify-center text-[10px] tabular-nums font-bold">
+            {matchPasses.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => setActiveTab('upcoming')}
           className={`px-4 py-2 rounded-full font-label text-xs sm:text-sm whitespace-nowrap transition-colors flex items-center gap-1.5 ${
             activeTab === 'upcoming'
@@ -227,7 +249,100 @@ export const PlayerTicketsPage = () => {
         </button>
       </div>
 
-      {loading ? (
+      {/* Quick Match One-Time Passes (Active until match ends) */}
+      {(activeTab === 'matches' || activeTab === 'upcoming' || activeTab === 'all') && matchPasses.length > 0 && (
+        <section className="flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-headline text-base sm:text-lg font-bold flex items-center gap-2">
+              <FontAwesomeIcon icon={faQrcode} className="text-primary" />
+              <span>Quick Match One-Time Passes ({matchPasses.length})</span>
+            </h2>
+            <span className="text-[11px] font-body text-light-muted dark:text-dark-muted">
+              Valid until match ends — vanishes automatically afterwards
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {matchPasses.map((mp) => (
+              <article
+                key={mp.id}
+                className="rounded-lg bg-light-surface dark:bg-dark-surface border border-primary/40 p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm"
+              >
+                <div className="flex flex-col gap-2 min-w-0 flex-1 w-full">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="px-2.5 py-0.5 rounded-full bg-primary/15 text-primary font-label text-xs font-semibold">
+                      {mp.sport}
+                    </span>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full font-label text-xs font-bold ${
+                        mp.checkedIn ? 'bg-success text-on-success' : 'bg-warning/20 text-warning'
+                      }`}
+                    >
+                      {mp.checkedIn ? 'Checked In' : 'Active One-Time Pass'}
+                    </span>
+                  </div>
+
+                  <Link
+                    to={ROUTES.MATCH_DETAILS.replace(':matchId', mp.matchId)}
+                    className="font-headline text-base font-bold hover:text-primary transition-colors truncate"
+                  >
+                    {mp.matchTitle}
+                  </Link>
+                  <p className="font-body text-xs text-light-muted dark:text-dark-muted truncate">
+                    {mp.venue} • {formatDateTimeDhaka(mp.startTime)}
+                  </p>
+
+                  <div className="p-2.5 rounded-md bg-light-background dark:bg-dark-background border border-light-border dark:border-dark-border flex items-center justify-between gap-2 mt-1">
+                    <div>
+                      <span className="block text-[10px] uppercase font-label text-light-muted dark:text-dark-muted">
+                        Secret OTP Code ({mp.passToken})
+                      </span>
+                      <strong className="font-mono text-lg tracking-widest text-primary">
+                        {mp.passCode}
+                      </strong>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(mp.passCode);
+                        toastService.success(`Copied Quick Match OTP: ${mp.passCode}`);
+                      }}
+                      className="px-2.5 py-1.5 rounded border border-light-border dark:border-dark-border hover:border-primary text-xs font-label font-semibold"
+                    >
+                      Copy OTP
+                    </button>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-lg bg-light-background dark:bg-dark-background border border-light-border dark:border-dark-border flex flex-col items-center gap-1.5 shrink-0">
+                  <div className="p-1.5 rounded bg-white">
+                    <QrCodeCanvas
+                      value={mp.qrPayload}
+                      size={96}
+                      alt={`QR Code for ${mp.passToken}`}
+                    />
+                  </div>
+                  <span className="font-mono text-[10px] text-light-muted dark:text-dark-muted">
+                    {mp.passToken}
+                  </span>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {activeTab === 'matches' ? (
+        matchPasses.length === 0 ? (
+          <EmptyState
+            icon={faQrcode}
+            title="No active Quick Match passes"
+            description="When you join a Quick Match, your one-time OTP & QR pass appears here until the match ends."
+            actionText="Explore Matches"
+            onAction={() => navigate(ROUTES.EXPLORE_MATCHES)}
+          />
+        ) : null
+      ) : loading ? (
         <div className="flex flex-col items-center justify-center min-h-[350px]">
           <LoadingSpinner size="lg" text="Loading your event tickets..." />
         </div>

@@ -70,9 +70,9 @@ export const PlayerProfilePage = () => {
     if (!profile?.safetyId) return;
     try {
       await navigator.clipboard.writeText(profile.safetyId);
-      toastService.success(`Copied Safety ID: ${profile.safetyId}`);
+      toastService.success(`Copied User ID: ${profile.safetyId}`);
     } catch {
-      toastService.info(`Your Safety ID is: ${profile.safetyId}`);
+      toastService.info(`Your User ID is: ${profile.safetyId}`);
     }
   };
 
@@ -234,13 +234,13 @@ export const PlayerProfilePage = () => {
             <div className="flex flex-wrap items-center gap-2 mt-1">
               <span className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-secondary/10 border border-secondary/30 text-xs font-mono font-semibold text-light-on-surface dark:text-dark-on-surface break-all max-w-full">
                 <FontAwesomeIcon icon={faShieldHalved} className="text-secondary" />
-                <span>Safety ID: {profile?.safetyId || 'N/A'}</span>
+                <span>User ID: {profile?.safetyId || 'N/A'}</span>
                 {profile?.safetyId && (
                   <button
                     type="button"
                     onClick={handleCopySafetyId}
                     className="ml-1 text-primary hover:opacity-80"
-                    title="Copy Safety ID"
+                    title="Copy User ID"
                   >
                     <FontAwesomeIcon icon={faCopy} />
                   </button>
@@ -251,6 +251,22 @@ export const PlayerProfilePage = () => {
             <p className="font-body text-body-sm text-light-muted dark:text-dark-muted max-w-prose mt-0.5">
               {profile?.bio || 'No player bio added yet.'}
             </p>
+
+            {Array.isArray(profile?.weeklyAvailability) && profile.weeklyAvailability.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                <span className="text-[11px] font-label font-semibold text-light-muted dark:text-dark-muted mr-1">
+                  Availability:
+                </span>
+                {profile.weeklyAvailability.map((slot) => (
+                  <span
+                    key={slot}
+                    className="px-2 py-0.5 rounded-full bg-light-surface-elevated dark:bg-dark-surface-elevated border border-light-border dark:border-dark-border text-[11px] font-label text-light-on-surface dark:text-dark-on-surface"
+                  >
+                    {slot}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
@@ -281,7 +297,7 @@ export const PlayerProfilePage = () => {
               Enable Parental Control on your account to unlock Guardian oversight features alongside your Player profile.
               {profile?.safetyId && (
                 <span className="block mt-1">
-                  Note: Your personal Safety ID is <strong className="font-mono text-primary">{profile.safetyId}</strong> — use a dependent&apos;s Safety ID when linking (never your own).
+                  Note: Your personal User ID is <strong className="font-mono text-primary">{profile.safetyId}</strong> — use a dependent&apos;s User ID when linking (never your own).
                 </span>
               )}
             </p>
@@ -459,7 +475,7 @@ export const PlayerProfilePage = () => {
               <span>Guardian Safety Connections</span>
             </h2>
             <p className="font-body text-body-sm text-light-muted dark:text-dark-muted">
-              Accept or reject guardians who request access using your Safety ID ({profile?.safetyId || 'N/A'}).
+              Accept or reject guardians who request access using your User ID ({profile?.safetyId || 'N/A'}).
             </p>
           </div>
         </div>

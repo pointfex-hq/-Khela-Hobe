@@ -455,22 +455,22 @@ export function guardianLinkRequestEmailTemplate({
   const body = `
     <p style="margin:0 0 14px;">Hi <strong style="color:#ffffff;">${escapeHtml(recipientName || 'Athlete')}</strong>,</p>
     <p style="margin:0 0 16px;">
-      <strong style="color:#ffffff;">${escapeHtml(guardianName)}</strong> has sent a Guardian Safety Link request using Safety ID <strong style="font-family:'Courier New',monospace;color:#B9F34A;">${escapeHtml(safetyId)}</strong>.
+      <strong style="color:#ffffff;">${escapeHtml(guardianName)}</strong> has sent a Guardian Link request using User ID <strong style="font-family:'Courier New',monospace;color:#B9F34A;">${escapeHtml(safetyId)}</strong>.
     </p>
     <p style="margin:0 0 16px;font-size:13px;color:#9baaa2;">
       You can review and Accept or Reject this request anytime from your Profile or Notifications page.
     </p>
     <p style="margin:18px 0 0;">
       <a href="${escapeHtml(profileUrl)}" style="display:inline-block;padding:11px 20px;border-radius:8px;background-color:#B9F34A;color:#131F00;font-weight:800;font-size:13px;text-decoration:none;">
-        Review Safety Request →
+        Review Link Request →
       </a>
     </p>
   `;
 
   return {
-    subject: `Safety Link Request from ${guardianName}`,
-    html: wrapEmailLayout('Guardian Safety Link Request', 'Safety & Trust', body),
-    text: `${guardianName} requested a Guardian Safety Link for Safety ID ${safetyId}. Review at ${profileUrl}`,
+    subject: `Guardian Link Request from ${guardianName}`,
+    html: wrapEmailLayout('Guardian Link Request', 'Safety & Trust', body),
+    text: `${guardianName} requested a Guardian Link for User ID ${safetyId}. Review at ${profileUrl}`,
   };
 }
 

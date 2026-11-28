@@ -186,9 +186,12 @@ model PlayerProfile {
   dateOfBirth DateTime?
   age         Int?
   gender      String?
-  city        String
-  area        String?
-  skillLevel  PlayerSkillLevel @default(INTERMEDIATE)
+  city                   String
+  area                   String?
+  skillLevel             PlayerSkillLevel @default(INTERMEDIATE)
+  weeklyAvailability     String[]         @default([])
+  showGeneralAreaOnly    Boolean          @default(true)
+  hidePhoneUntilAccepted Boolean          @default(true)
 
   user          User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   safetyProfile SafetyProfile?
@@ -562,12 +565,14 @@ enum MatchType {
 
 enum MatchStatus {
   PROPOSED
+  DRAFT
   OPEN
   FULL
   CLOSED
   IN_PROGRESS
   COMPLETED
   CANCELLED
+  ARCHIVED
 }
 
 enum MatchVisibility {
@@ -584,12 +589,17 @@ enum JoinMode {
 }
 
 model MatchParticipant {
-  id       String            @id @default(cuid())
-  matchId  String
-  userId   String
-  status   ParticipantStatus @default(CONFIRMED)
-  joinedAt DateTime          @default(now())
-  leftAt   DateTime?
+  id          String            @id @default(cuid())
+  matchId     String
+  userId      String
+  status      ParticipantStatus @default(CONFIRMED)
+  passCode    String?
+  passToken   String?           @unique
+  passStatus  String            @default("ACTIVE")
+  checkedInAt DateTime?
+  checkedInBy String?
+  joinedAt    DateTime          @default(now())
+  leftAt      DateTime?
 
   match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -930,6 +940,7 @@ enum TournamentStatus {
   REJECTED
   COMPLETED
   CANCELLED
+  ARCHIVED
 }
 
 enum TournamentPaymentMode {
@@ -982,8 +993,11 @@ model Tournament {
   teamSize            Int                   @default(7)
   entryFee            Float                 @default(0)
   paymentMode         TournamentPaymentMode @default(OPTIONAL_VENUE)
-  requireTeamApproval Boolean               @default(true)
-  spectatorMode       SpectatorMode         @default(OPEN_FREE)
+  requireTeamApproval Boolean                @default(true)
+  genderRestriction   MatchGenderRestriction @default(ALL)
+  minAge              Int                    @default(0)
+  maxAge              Int                    @default(99)
+  spectatorMode       SpectatorMode          @default(OPEN_FREE)
   spectatorCapacity   Int                   @default(0)
   ticketPrice         Float                 @default(0)
   vipTicketPrice      Float?
@@ -1008,6 +1022,7 @@ model Tournament {
   @@index([organizerId])
   @@index([status])
   @@index([city])
+  @@index([genderRestriction, minAge, maxAge])
 }
 
 model TournamentRegistration {

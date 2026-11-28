@@ -25,7 +25,7 @@ export const Button = ({
   const isIconOnly = !children && icon;
 
   const baseClasses =
-    'inline-flex items-center justify-center font-label font-semibold rounded-md transition-state select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-dark-background disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none active:scale-[0.98]';
+    'inline-flex items-center justify-center font-label font-semibold rounded-md transition-state select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-light-background dark:focus-visible:ring-offset-dark-background disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none active:scale-[0.98]';
 
   const sizeClasses = isIconOnly
     ? {

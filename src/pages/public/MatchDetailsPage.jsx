@@ -14,8 +14,12 @@ import {
   faCircleExclamation,
   faMessage,
   faShareNodes,
+  faQrcode,
+  faCopy,
+  faTicket,
 } from '@fortawesome/free-solid-svg-icons';
 import { matchService } from '../../services/endpoints/matchService';
+import { applicationService } from '../../services/endpoints/applicationService';
 import { participantService } from '../../services/endpoints/participantService';
 import { paymentService } from '../../services/endpoints/paymentService';
 import { ratingService } from '../../services/endpoints/ratingService';
@@ -29,6 +33,7 @@ import {
 } from '../../utils/matchEligibility';
 import Button from '../../components/common/Button';
 import MatchChatBox from '../../components/chat/MatchChatBox';
+import QrCodeCanvas from '../../components/common/QrCodeCanvas';
 import RatingWidgetModal, { StarSummaryBadge } from '../../components/common/RatingWidgetModal';
 import toast from 'react-hot-toast';
 
@@ -40,6 +45,7 @@ export const MatchDetailsPage = () => {
   const [match, setMatch] = useState(null);
   const [loading, setLoading] = useState(true);
   const [hasJoined, setHasJoined] = useState(false);
+  const [hasApplied, setHasApplied] = useState(false);
   const [joinModalOpen, setJoinModalOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [playerNote, setPlayerNote] = useState('');
@@ -103,16 +109,21 @@ export const MatchDetailsPage = () => {
         if (matchData?.organizer?.id) {
           loadOrganizerRatings(matchData.organizer.id);
         }
-        if (user?.id && Array.isArray(matchData?.participants)) {
-          const joined = matchData.participants.some(
-            (p) =>
-              p.userId === user.id &&
-              ['CONFIRMED', 'ATTENDED', 'CHECKED_IN', 'NO_SHOW'].includes(
-                String(p.status || 'CONFIRMED').toUpperCase()
-              )
-          );
-          setHasJoined(joined);
-        }
+        const joinedFromParticipants = Boolean(
+          user?.id &&
+            Array.isArray(matchData?.participants) &&
+            matchData.participants.some(
+              (p) =>
+                p.userId === user.id &&
+                ['CONFIRMED', 'ATTENDED', 'CHECKED_IN', 'NO_SHOW'].includes(
+                  String(p.status || 'CONFIRMED').toUpperCase()
+                )
+            )
+        );
+        const joined = Boolean(matchData?.viewerHasJoined) || joinedFromParticipants;
+        const applied = !joined && Boolean(matchData?.viewerHasApplied || matchData?.viewerApplicationStatus === 'PENDING');
+        setHasJoined(joined);
+        setHasApplied(applied);
       } catch (err) {
         console.error('Failed to load match details', err);
       } finally {
@@ -183,18 +194,24 @@ export const MatchDetailsPage = () => {
     }
 
     try {
+      const isApprovalFlow = match.joinMode === 'Approval Required';
       const res = await matchService.joinMatch(match.id, {
         mode: match.mode,
-        isApprovalRequired: match.joinMode === 'Approval Required',
+        isApprovalRequired: isApprovalFlow,
         message: playerNote,
         playerNote,
       });
-      toast.success(res.message || 'Successfully registered for match!');
-      setHasJoined(true);
+      toast.success(res.message || (isApprovalFlow ? 'Application submitted!' : 'Successfully registered for match!'));
+      setHasJoined(!isApprovalFlow);
+      setHasApplied(isApprovalFlow);
       setJoinModalOpen(false);
       // Reload match
       const refreshed = await matchService.getMatchById(match.id);
       setMatch(refreshed.data);
+      if (refreshed.data) {
+        setHasJoined(Boolean(refreshed.data.viewerHasJoined));
+        setHasApplied(Boolean(refreshed.data.viewerHasApplied));
+      }
     } catch (err) {
       toast.error(err?.message || 'Failed to join match');
     }
@@ -205,10 +222,25 @@ export const MatchDetailsPage = () => {
       const res = await matchService.leaveMatch(match.id);
       toast.success(res.message || 'Slot released');
       setHasJoined(false);
+      setHasApplied(false);
       const refreshed = await matchService.getMatchById(match.id);
       setMatch(refreshed.data);
     } catch {
       toast.error('Failed to update slot');
+    }
+  };
+
+  const handleWithdrawApplication = async () => {
+    if (!match?.viewerApplicationId) return;
+    try {
+      const res = await applicationService.withdrawApplication(match.viewerApplicationId, match.id);
+      toast.success(res.message || 'Application withdrawn');
+      setHasApplied(false);
+      setHasJoined(false);
+      const refreshed = await matchService.getMatchById(match.id);
+      setMatch(refreshed.data);
+    } catch (err) {
+      toast.error(err?.message || 'Failed to withdraw application');
     }
   };
 
@@ -546,7 +578,7 @@ export const MatchDetailsPage = () => {
         {/* Sidebar Action Column (4 Cols) */}
         <aside className="lg:col-span-4 flex flex-col gap-6">
           {/* Join / Reserved Action Card */}
-          <div className="rounded-lg bg-light-surface dark:bg-dark-surface border-2 border-primary p-4 sm:p-6 flex flex-col gap-5 shadow-md lg:sticky lg:top-24">
+          <div className="rounded-lg bg-light-surface dark:bg-dark-surface border-2 border-primary p-4 sm:p-6 flex flex-col gap-5 shadow-md">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <span className="font-label text-xs uppercase tracking-wider text-light-muted dark:text-dark-muted font-semibold">
@@ -573,6 +605,61 @@ export const MatchDetailsPage = () => {
                   <FontAwesomeIcon icon={faCircleCheck} className="text-sm" />
                   <span>Your slot is confirmed for this match!</span>
                 </div>
+
+                {match.myPass && (
+                  <div className="p-4 rounded-lg bg-light-background dark:bg-dark-background border border-primary/40 flex flex-col items-center text-center gap-2.5">
+                    <div className="w-full flex items-center justify-between text-xs">
+                      <span className="font-label font-bold text-primary flex items-center gap-1.5">
+                        <FontAwesomeIcon icon={faQrcode} />
+                        <span>One-Time Match Pass</span>
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-label font-bold ${
+                          match.myPass.checkedIn
+                            ? 'bg-success/15 text-success'
+                            : 'bg-warning/15 text-warning'
+                        }`}
+                      >
+                        {match.myPass.checkedIn ? 'Checked In' : 'Active'}
+                      </span>
+                    </div>
+
+                    <div className="p-2 rounded bg-white shadow-sm">
+                      <QrCodeCanvas
+                        value={match.myPass.qrPayload}
+                        size={112}
+                        alt={`Quick Match Pass QR for ${match.title}`}
+                      />
+                    </div>
+
+                    <div className="w-full p-2.5 rounded bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border flex items-center justify-between gap-2">
+                      <div className="text-left">
+                        <span className="block text-[10px] font-label uppercase text-light-muted dark:text-dark-muted">
+                          One-Time Secret OTP
+                        </span>
+                        <strong className="font-mono text-lg tracking-widest text-primary">
+                          {match.myPass.passCode}
+                        </strong>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(match.myPass.passCode);
+                          toast.success(`Copied pass OTP: ${match.myPass.passCode}`);
+                        }}
+                        className="px-2.5 py-1.5 rounded border border-light-border dark:border-dark-border hover:border-primary text-xs font-label font-semibold flex items-center gap-1"
+                      >
+                        <FontAwesomeIcon icon={faCopy} />
+                        <span>Copy</span>
+                      </button>
+                    </div>
+
+                    <p className="text-[11px] text-light-muted dark:text-dark-muted leading-snug">
+                      Share this 6-digit code or QR with the organizer at the pitch. Valid until the match ends, then it vanishes.
+                    </p>
+                  </div>
+                )}
+
                 <button
                   type="button"
                   onClick={() => setChatOpen(true)}
@@ -582,8 +669,8 @@ export const MatchDetailsPage = () => {
                   <span>Open Squad Group Chat</span>
                 </button>
                 <Link to={ROUTES.PLAYER_TICKETS}>
-                  <Button variant="secondary" size="md" fullWidth>
-                    View Match Ticket / Pass
+                  <Button variant="secondary" size="md" fullWidth icon={faTicket}>
+                    View All Active Passes
                   </Button>
                 </Link>
                 <button
@@ -637,13 +724,29 @@ export const MatchDetailsPage = () => {
               </div>
             ) : (
               <Button
-                variant="primary"
+                variant={hasApplied ? 'tertiary' : 'primary'}
                 size="lg"
                 fullWidth
-                onClick={() => setJoinModalOpen(true)}
+                disabled={hasApplied}
+                onClick={() => !hasApplied && setJoinModalOpen(true)}
                 className="py-3.5 font-label text-base font-bold shadow-md"
               >
-                {match.joinMode === 'Approval Required' ? 'Apply to Join' : 'Join Match Now'}
+                {hasApplied
+                  ? 'Applied (Pending Organizer Approval)'
+                  : match.joinMode === 'Approval Required'
+                    ? 'Apply to Join'
+                    : 'Join Match Now'}
+              </Button>
+            )}
+            {hasApplied && match.viewerApplicationId && (
+              <Button
+                variant="outline"
+                size="sm"
+                fullWidth
+                onClick={handleWithdrawApplication}
+                className="border-error/60 text-error hover:bg-error hover:text-white"
+              >
+                Withdraw Pending Application
               </Button>
             )}
 
@@ -895,6 +998,10 @@ export const MatchDetailsPage = () => {
           ) : isHost ? (
             <Button variant="primary" size="md" onClick={() => setChatOpen(true)}>
               Host Chat
+            </Button>
+          ) : hasApplied ? (
+            <Button variant="tertiary" size="md" disabled>
+              Applied
             </Button>
           ) : isFull ? (
             <Button variant="tertiary" size="md" disabled>

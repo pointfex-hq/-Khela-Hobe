@@ -76,7 +76,7 @@ export async function POST(
     if (isDirectIssue && parsed.issueToSafetyId) {
       const targetPlayer = await resolveSafetyId(parsed.issueToSafetyId);
       if (!targetPlayer) {
-        return fail('RESOURCE_NOT_FOUND', `No player found with Safety ID "${parsed.issueToSafetyId}"`, 404);
+        return fail('RESOURCE_NOT_FOUND', `No player found with User ID "${parsed.issueToSafetyId}"`, 404);
       }
       recipientUserId = targetPlayer.id;
       attendeeName = attendeeName || targetPlayer.fullName;

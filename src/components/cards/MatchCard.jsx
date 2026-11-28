@@ -27,10 +27,15 @@ export const MatchCard = ({ match, onJoin, isJoining = false }) => {
     fee,
     organizer,
     image,
+    viewerHasJoined = false,
+    viewerHasApplied = false,
   } = match;
 
   const slotsLeft = Math.max(0, totalSlots - filledSlots);
   const isFull = slotsLeft === 0;
+  const isJoined = Boolean(viewerHasJoined);
+  const isApplied = !isJoined && Boolean(viewerHasApplied);
+  const isApproval = joinMode === 'Approval Required';
 
   return (
     <article className="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border overflow-hidden flex flex-col justify-between transition-base hover:border-primary group">
@@ -124,13 +129,13 @@ export const MatchCard = ({ match, onJoin, isJoining = false }) => {
             </Button>
           </Link>
           <Button
-            variant="primary"
+            variant={isJoined ? 'secondary' : isApplied ? 'tertiary' : isApproval ? 'secondary' : 'primary'}
             size="sm"
-            disabled={isFull}
+            disabled={isJoined || isApplied || isFull}
             isLoading={isJoining}
-            onClick={() => onJoin && onJoin(id)}
+            onClick={() => !isJoined && !isApplied && onJoin && onJoin(id)}
           >
-            {isFull ? 'Full' : 'Join'}
+            {isJoined ? 'Joined' : isApplied ? 'Applied' : isFull ? 'Full' : isApproval ? 'Apply' : 'Join Match'}
           </Button>
         </div>
       </div>

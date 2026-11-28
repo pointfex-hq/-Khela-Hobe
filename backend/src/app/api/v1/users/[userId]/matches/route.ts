@@ -12,6 +12,7 @@ export async function GET(
     const { page, size, skip } = parsePagination(request.url, 20);
 
     const where = {
+      status: { notIn: ['DRAFT' as const, 'ARCHIVED' as const] },
       OR: [
         { organizerId: userId },
         {
@@ -19,6 +20,7 @@ export async function GET(
             some: {
               userId,
               status: { in: ['CONFIRMED' as const, 'PENDING' as const] },
+              leftAt: null,
             },
           },
         },
@@ -35,13 +37,14 @@ export async function GET(
           sport: true,
           organizer: { select: { id: true, fullName: true, profileImageUrl: true } },
           venue: true,
-          participants: { select: { status: true } },
+          participants: { where: { leftAt: null }, select: { userId: true, status: true, leftAt: true } },
+          applications: { where: { userId }, select: { id: true, userId: true, status: true } },
         },
       }),
       prisma.match.count({ where }),
     ]);
 
-    return ok(toPageResponse(matches.map(toMatchDto), page, size, total));
+    return ok(toPageResponse(matches.map((m) => toMatchDto(m, userId)), page, size, total));
   } catch (error) {
     return handleRouteError(error);
   }

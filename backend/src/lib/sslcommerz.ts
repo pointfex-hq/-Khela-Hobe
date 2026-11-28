@@ -7,6 +7,7 @@ import {
 } from '@prisma/client';
 import prisma from './prisma';
 import { invalidateMatchesCache, invalidateTournamentsCache } from './cache';
+import { generateMatchPassData } from './matchPasses';
 import { computeTournamentExpiry, generateTicketCode } from './tickets';
 import { sendPreferenceAwareEmail } from './emailDispatcher';
 import {
@@ -186,11 +187,13 @@ export async function confirmMatchParticipationAfterPayment(txRecord: {
       if (alreadyJoined) return;
       if (match.participants.length >= match.capacity) return;
 
+      const passData = generateMatchPassData();
       await tx.matchParticipant.create({
         data: {
           matchId,
           userId,
           status: ParticipantStatus.CONFIRMED,
+          ...passData,
         },
       });
 

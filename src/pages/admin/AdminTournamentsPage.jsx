@@ -88,7 +88,7 @@ export const AdminTournamentsPage = () => {
 
       {/* Filter Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-1">
-        {['ALL', 'PENDING_APPROVAL', 'APPROVED', 'COMPLETED', 'REJECTED'].map((st) => (
+        {['ALL', 'PENDING_APPROVAL', 'APPROVED', 'COMPLETED', 'REJECTED', 'ARCHIVED'].map((st) => (
           <button
             key={st}
             type="button"
@@ -198,6 +198,14 @@ export const AdminTournamentsPage = () => {
                     <FontAwesomeIcon icon={faEye} />
                     <span>Public View</span>
                   </Link>
+                  <button
+                    type="button"
+                    disabled={busyId === t.id}
+                    onClick={() => handleModerate(t.id, t.status === 'ARCHIVED' ? 'RESTORE' : 'ARCHIVE')}
+                    className="px-3.5 py-2 rounded-md border border-light-border dark:border-dark-border font-label text-xs font-semibold hover:border-warning hover:text-warning transition-colors disabled:opacity-50"
+                  >
+                    {t.status === 'ARCHIVED' ? 'Restore' : 'Archive'}
+                  </button>
                   <button
                     type="button"
                     onClick={() => setExpandedId(isExpanded ? null : t.id)}

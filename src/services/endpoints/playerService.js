@@ -18,21 +18,52 @@ export const playerService = {
 
   getPlayerStats: async (userId) => {
     if (!userId) {
-      return { data: { matchesPlayed: 0, matchesOrganized: 0, showUpRate: 100, reputation: 100 } };
+      return {
+        data: {
+          matchesPlayed: 0,
+          matchesOrganized: 0,
+          upcomingCount: 0,
+          showUpRate: 100,
+          reputation: 100,
+          weeklyTrend: [],
+          sportBreakdown: [],
+        },
+      };
     }
-    const response = await apiClient.get(`/users/${userId}/matches`);
-    const pageData = unwrapEnvelope(response);
-    const list = Array.isArray(pageData?.content) ? pageData.content : [];
-    const total = pageData?.totalElements ?? list.length;
-    const organized = list.filter((m) => m.organizer?.id === userId || m.organizerId === userId).length;
-    return {
-      data: {
-        matchesPlayed: total,
-        matchesOrganized: organized,
-        showUpRate: 100,
-        reputation: 100,
-      },
-    };
+    try {
+      const response = await apiClient.get('/analytics/player');
+      const stats = unwrapEnvelope(response) || {};
+      return {
+        data: {
+          matchesPlayed: stats.matchesPlayed ?? 0,
+          matchesOrganized: stats.matchesOrganized ?? 0,
+          upcomingCount: stats.upcomingCount ?? 0,
+          showUpRate: stats.showUpRate ?? 100,
+          reputation: stats.reputation ?? 100,
+          ratingAverage: stats.ratingAverage ?? null,
+          ratingCount: stats.ratingCount ?? 0,
+          weeklyTrend: Array.isArray(stats.weeklyTrend) ? stats.weeklyTrend : [],
+          sportBreakdown: Array.isArray(stats.sportBreakdown) ? stats.sportBreakdown : [],
+        },
+      };
+    } catch {
+      const response = await apiClient.get(`/users/${userId}/matches`);
+      const pageData = unwrapEnvelope(response);
+      const list = Array.isArray(pageData?.content) ? pageData.content : [];
+      const total = pageData?.totalElements ?? list.length;
+      const organized = list.filter((m) => m.organizer?.id === userId || m.organizerId === userId).length;
+      return {
+        data: {
+          matchesPlayed: total,
+          matchesOrganized: organized,
+          upcomingCount: 0,
+          showUpRate: 100,
+          reputation: 100,
+          weeklyTrend: [],
+          sportBreakdown: [],
+        },
+      };
+    }
   },
 
   getPlayerUpcomingSchedule: async (userId) => {

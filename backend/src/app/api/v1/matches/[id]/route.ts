@@ -7,6 +7,10 @@ import { verifySession, isQuickMatchHostAllowed } from '@/lib/auth';
 import { toMatchDto } from '@/lib/mappers';
 import { CACHE_KEYS, cacheGet, cacheSet, invalidateMatchesCache } from '@/lib/cache';
 import { checkMatchEligibility, getViewerEligibilityProfile } from '@/lib/eligibility';
+import { ensureParticipantPass, isMatchEndedOrCancelled } from '@/lib/matchPasses';
+import { broadcastAreaMatchAlert } from '@/lib/areaNotifications';
+import { recordAuditLog } from '@/lib/audit';
+import { NotificationType } from '@prisma/client';
 
 const updateMatchSchema = z.object({
   title: z.string().trim().min(3).max(150).optional(),
@@ -38,7 +42,7 @@ const updateMatchSchema = z.object({
   genderRestriction: z.enum(['ALL', 'BOYS_ONLY', 'GIRLS_ONLY']).optional(),
   minAge: z.number().int().min(0).max(99).optional(),
   maxAge: z.number().int().min(5).max(99).optional(),
-  status: z.enum(['OPEN', 'FULL', 'CLOSED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']).optional(),
+  status: z.enum(['DRAFT', 'OPEN', 'FULL', 'CLOSED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'ARCHIVED']).optional(),
   equipment: z
     .array(
       z.object({
@@ -76,19 +80,107 @@ export async function GET(
     const session = await verifySession(request);
     const viewer = await getViewerEligibilityProfile(session);
     const { id } = await context.params;
+    const buildViewerMatchResponse = async (baseDto: ReturnType<typeof toMatchDto>) => {
+      const withEquip = withViewerEquipmentFlags(baseDto, session?.userId);
+      let myPass: Record<string, unknown> | null = null;
+      if (session?.userId) {
+        const matchRow = await prisma.match.findUnique({
+          where: { id },
+          select: { status: true, endTime: true, title: true, startTime: true },
+        });
+        if (matchRow && !isMatchEndedOrCancelled(matchRow)) {
+          const myParticipant = await prisma.matchParticipant.findFirst({
+            where: {
+              matchId: id,
+              userId: session.userId,
+              status: 'CONFIRMED',
+              leftAt: null,
+            },
+            select: {
+              id: true,
+              passCode: true,
+              passToken: true,
+              passStatus: true,
+              checkedInAt: true,
+            },
+          });
+          if (myParticipant) {
+            const ensured = await ensureParticipantPass(myParticipant);
+            myPass = {
+              participantId: myParticipant.id,
+              matchId: id,
+              passCode: ensured.passCode,
+              passToken: ensured.passToken,
+              passStatus: myParticipant.checkedInAt ? 'USED' : ensured.passStatus,
+              checkedIn: Boolean(myParticipant.checkedInAt) || ensured.passStatus === 'USED',
+              checkedInAt: myParticipant.checkedInAt ? myParticipant.checkedInAt.getTime() : null,
+              expiresAt: matchRow.endTime.getTime(),
+              qrPayload: JSON.stringify({
+                type: 'MATCH_PASS',
+                matchId: id,
+                passToken: ensured.passToken,
+                code: ensured.passCode,
+              }),
+            };
+          }
+        }
+      }
+
+      const viewerJoinedFromList = Boolean(
+        session?.userId &&
+          Array.isArray(withEquip.participants) &&
+          withEquip.participants.some(
+            (p) =>
+              p.userId === session.userId &&
+              (p.status === 'CONFIRMED' || p.status === 'PENDING')
+          )
+      );
+      const viewerHasJoined = viewerJoinedFromList || Boolean(myPass);
+      let viewerApp: { id: string; status: string } | null = null;
+      if (session?.userId && !viewerHasJoined) {
+        viewerApp = await prisma.matchApplication.findUnique({
+          where: { matchId_userId: { matchId: id, userId: session.userId } },
+          select: { id: true, status: true },
+        });
+      }
+      const viewerHasApplied = !viewerHasJoined && viewerApp?.status === 'PENDING';
+      const viewerJoinState: 'JOINED' | 'APPLIED' | 'NONE' = viewerHasJoined
+        ? 'JOINED'
+        : viewerHasApplied
+          ? 'APPLIED'
+          : 'NONE';
+
+      return {
+        ...withEquip,
+        viewerHasJoined,
+        viewerHasApplied,
+        viewerJoinState,
+        viewerApplicationStatus: viewerApp?.status ?? baseDto.viewerApplicationStatus ?? null,
+        viewerApplicationId: viewerApp?.id ?? baseDto.viewerApplicationId ?? null,
+        myPass,
+        viewerEligibility: checkMatchEligibility(viewer, {
+          organizerId: baseDto.organizer.id,
+          genderRestriction: baseDto.genderRestriction,
+          minAge: baseDto.minAge,
+          maxAge: baseDto.maxAge,
+        }),
+      };
+    };
+
+    const isCanViewRestricted = (organizerId: string, matchStatus: string) => {
+      if (matchStatus !== 'DRAFT' && matchStatus !== 'ARCHIVED') return true;
+      return Boolean(
+        session && (session.userId === organizerId || session.roles.includes('ADMIN'))
+      );
+    };
+
     const cacheKey = CACHE_KEYS.MATCH_BY_ID(id);
     const cached = await cacheGet<ReturnType<typeof toMatchDto>>(cacheKey);
     if (cached) {
-      const withEquip = withViewerEquipmentFlags(cached, session?.userId);
-      return ok({
-        ...withEquip,
-        viewerEligibility: checkMatchEligibility(viewer, {
-          organizerId: cached.organizer.id,
-          genderRestriction: cached.genderRestriction,
-          minAge: cached.minAge,
-          maxAge: cached.maxAge,
-        }),
-      });
+      if (!isCanViewRestricted(cached.organizer.id, cached.status)) {
+        return fail('RESOURCE_NOT_FOUND', 'Match not found or archived', 404);
+      }
+      return ok(await buildViewerMatchResponse(cached));
     }
 
     const match = await prisma.match.findUnique({
@@ -103,6 +195,9 @@ export async function GET(
             id: true,
             userId: true,
             status: true,
+            passToken: true,
+            passStatus: true,
+            checkedInAt: true,
             joinedAt: true,
             user: { select: { fullName: true, profileImageUrl: true } },
           },
@@ -122,7 +217,11 @@ export async function GET(
       return fail('RESOURCE_NOT_FOUND', 'Match not found', 404);
     }
 
-    const dto = toMatchDto(match);
+    if (!isCanViewRestricted(match.organizerId, match.status)) {
+      return fail('RESOURCE_NOT_FOUND', 'Match not found or archived', 404);
+    }
+
+    const dto = toMatchDto(match, session?.userId);
     const ratingAgg = await prisma.userRating.aggregate({
       where: { targetUserId: match.organizerId, contextRole: 'PLAYER_TO_ORGANIZER' },
       _avg: { score: true },
@@ -137,16 +236,7 @@ export async function GET(
       },
     };
     await cacheSet(cacheKey, enrichedDto, 120);
-    const withEquip = withViewerEquipmentFlags(enrichedDto, session?.userId);
-    return ok({
-      ...withEquip,
-      viewerEligibility: checkMatchEligibility(viewer, {
-        organizerId: match.organizerId,
-        genderRestriction: match.genderRestriction,
-        minAge: match.minAge,
-        maxAge: match.maxAge,
-      }),
-    });
+    return ok(await buildViewerMatchResponse(enrichedDto));
   } catch (error) {
     return handleRouteError(error);
   }
@@ -284,7 +374,7 @@ export async function PATCH(
         sport: true,
         organizer: { select: { id: true, fullName: true, profileImageUrl: true } },
         venue: true,
-        participants: { select: { status: true } },
+        participants: { where: { leftAt: null }, select: { userId: true, status: true, leftAt: true } },
         equipmentRequirements: {
           orderBy: { createdAt: 'asc' },
           include: {
@@ -296,9 +386,98 @@ export async function PATCH(
       },
     });
 
-    const dto = withViewerEquipmentFlags(toMatchDto(updated), session.userId);
+    if (parsed.status && parsed.status !== existing.status) {
+      await prisma.matchStatusHistory.create({
+        data: {
+          matchId: id,
+          previousStatus: existing.status,
+          newStatus: updated.status,
+          changedBy: session.userId,
+          notes: `Status changed to ${updated.status}`,
+        },
+      });
+      if (existing.status === MatchStatus.DRAFT && updated.status === MatchStatus.OPEN) {
+        broadcastAreaMatchAlert({
+          kind: 'Match',
+          title: updated.title,
+          sport: updated.sport?.name || 'Sport',
+          city: updated.city,
+          area: updated.area,
+          venue: updated.locationName || updated.area || updated.city,
+          schedule: updated.startTime.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }),
+          link: `/matches/${updated.id}`,
+          excludeUserId: existing.organizerId,
+        }).catch(() => {});
+      }
+    }
+
+    const dto = withViewerEquipmentFlags(toMatchDto(updated, session.userId), session.userId);
     await invalidateMatchesCache(id);
     return ok(dto);
+  } catch (error) {
+    return handleRouteError(error);
+  }
+}
+
+export async function DELETE(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const session = await verifySession(request);
+    if (!session) {
+      return fail('UNAUTHORIZED', 'Authentication required', 401);
+    }
+
+    const { id } = await context.params;
+    const existing = await prisma.match.findUnique({
+      where: { id },
+      include: {
+        participants: {
+          where: { leftAt: null, status: { in: ['CONFIRMED', 'PENDING', 'WAITLISTED'] } },
+          select: { userId: true },
+        },
+      },
+    });
+
+    if (!existing) {
+      return fail('RESOURCE_NOT_FOUND', 'Match not found', 404);
+    }
+
+    const isAdmin = session.roles.includes('ADMIN');
+    if (existing.organizerId !== session.userId && !isAdmin) {
+      return fail('ACCESS_DENIED', 'Only the match organizer or admin can delete this match', 403);
+    }
+
+    const recipientIds = Array.from(
+      new Set(existing.participants.map((p) => p.userId).filter((uid) => uid !== session.userId))
+    );
+
+    if (recipientIds.length > 0) {
+      await prisma.notification.createMany({
+        data: recipientIds.map((userId) => ({
+          userId,
+          type: NotificationType.MATCH_CANCELLED,
+          title: 'Match Deleted',
+          message: `"${existing.title}" has been deleted by the organizer.`,
+          link: '/matches',
+        })),
+      });
+    }
+
+    await prisma.match.delete({ where: { id } });
+
+    await recordAuditLog({
+      userId: session.userId,
+      action: 'MATCH_DELETED',
+      entityType: 'MATCH',
+      entityId: id,
+      notes: `Deleted match "${existing.title}"`,
+      request,
+    });
+
+    await invalidateMatchesCache(id);
+    return ok({ deleted: true, id });
   } catch (error) {
     return handleRouteError(error);
   }

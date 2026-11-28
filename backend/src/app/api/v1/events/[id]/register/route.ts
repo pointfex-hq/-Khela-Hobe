@@ -8,6 +8,7 @@ import { invalidateTournamentsCache } from '@/lib/cache';
 import { resolveSafetyId } from '@/lib/tickets';
 import { sendPreferenceAwareEmail } from '@/lib/emailDispatcher';
 import { tournamentTeamUpdateEmailTemplate } from '@/lib/emailTemplates';
+import { checkMatchEligibility, normalizeGender, resolveProfileAge } from '@/lib/eligibility';
 
 const registerTeamSchema = z.object({
   teamName: z.string().trim().min(2).max(120),
@@ -68,6 +69,29 @@ export async function POST(
       return fail('UNAUTHORIZED', 'User not found', 401);
     }
 
+    const captainEligibility = checkMatchEligibility(
+      {
+        userId: captain.id,
+        roles: session.roles,
+        gender: normalizeGender(captain.playerProfile?.gender),
+        age: resolveProfileAge(captain.playerProfile),
+      },
+      {
+        organizerId: tournament.organizerId,
+        genderRestriction: tournament.genderRestriction,
+        minAge: tournament.minAge,
+        maxAge: tournament.maxAge,
+      }
+    );
+
+    if (!captainEligibility.eligible) {
+      return fail(
+        'ELIGIBILITY_RESTRICTED',
+        (captainEligibility.reason || 'You do not meet this tournament’s age or gender requirements.').replace(/match/gi, 'tournament'),
+        403
+      );
+    }
+
     const captainSafetyId = (
       captain.playerProfile?.safetyProfile?.safetyId ||
       `KH-${captain.id.slice(-8)}`
@@ -96,7 +120,7 @@ export async function POST(
       if (!resolved) {
         return fail(
           'VALIDATION_ERROR',
-          `No player found with Safety ID "${rawId}". Ask your teammate for their exact Safety ID from their Profile.`,
+          `No player found with User ID "${rawId}". Ask your teammate for their exact User ID from their Profile.`,
           400
         );
       }
@@ -105,6 +129,27 @@ export async function POST(
           'VALIDATION_ERROR',
           `Duplicate player detected (${resolved.fullName} / ${resolved.safetyId}). Each squad member must be unique.`,
           400
+        );
+      }
+      const memberEligibility = checkMatchEligibility(
+        {
+          userId: resolved.id,
+          roles: ['PLAYER'],
+          gender: normalizeGender(resolved.gender),
+          age: resolved.age,
+        },
+        {
+          organizerId: tournament.organizerId,
+          genderRestriction: tournament.genderRestriction,
+          minAge: tournament.minAge,
+          maxAge: tournament.maxAge,
+        }
+      );
+      if (!memberEligibility.eligible) {
+        return fail(
+          'ELIGIBILITY_RESTRICTED',
+          `Teammate ${resolved.fullName} (${resolved.safetyId}) is not eligible: ${(memberEligibility.reason || 'Does not meet tournament age/gender requirements.').replace(/match/gi, 'tournament')}`,
+          403
         );
       }
       seenUserIds.add(resolved.id);
@@ -120,7 +165,7 @@ export async function POST(
     if (members.length < tournament.teamSize) {
       return fail(
         'VALIDATION_ERROR',
-        `Squad requires ${tournament.teamSize} players (Captain + ${Math.max(0, tournament.teamSize - 1)} teammate Safety IDs). Currently ${members.length} added.`,
+        `Squad requires ${tournament.teamSize} players (Captain + ${Math.max(0, tournament.teamSize - 1)} teammate User IDs). Currently ${members.length} added.`,
         400
       );
     }

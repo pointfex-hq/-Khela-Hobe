@@ -99,7 +99,7 @@ export async function POST(
       if (!resolved) {
         return fail(
           'VALIDATION_ERROR',
-          `Unknown Safety ID in eligible accounts list: "${rawSafety}"`,
+          `Unknown User ID in eligible accounts list: "${rawSafety}"`,
           400
         );
       }

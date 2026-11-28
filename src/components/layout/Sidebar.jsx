@@ -29,7 +29,7 @@ import { ROUTES } from '../../constants/routes';
 import { useNotifications } from '../../contexts/NotificationContext';
 
 export const Sidebar = ({ isMobileDrawer = false, onNavigate }) => {
-  const { user, role } = useAuth();
+  const { user, role, logout } = useAuth();
   const navigate = useNavigate();
   const adminPreviewRole = useAppStore((s) => s.adminPreviewRole);
   const setAdminPreviewRole = useAppStore((s) => s.setAdminPreviewRole);
@@ -172,7 +172,7 @@ export const Sidebar = ({ isMobileDrawer = false, onNavigate }) => {
       className={`${
         isMobileDrawer
           ? 'w-full flex-1'
-          : 'w-64 shrink-0 border-r border-light-border dark:border-dark-border min-h-screen'
+          : 'w-64 shrink-0 border-r border-light-border dark:border-dark-border h-screen overflow-y-auto overscroll-contain'
       } bg-light-surface dark:bg-dark-surface flex flex-col justify-between p-4 transition-colors`}
     >
       <div className="flex flex-col gap-6">
@@ -264,7 +264,7 @@ export const Sidebar = ({ isMobileDrawer = false, onNavigate }) => {
         </nav>
       </div>
 
-      <div className="flex flex-col gap-4 pt-4 mt-4 border-t border-light-border dark:border-dark-border">
+      <div className="flex flex-col gap-2.5 pt-4 mt-4 border-t border-light-border dark:border-dark-border">
         {/* User Card */}
         <Link
           to={profileDestination}
@@ -285,6 +285,19 @@ export const Sidebar = ({ isMobileDrawer = false, onNavigate }) => {
             </p>
           </div>
         </Link>
+
+        {/* Sign Out Action inside Sidebar Profile Section */}
+        <button
+          type="button"
+          onClick={() => {
+            if (onNavigate) onNavigate();
+            logout();
+          }}
+          className="w-full px-3 py-2 rounded-lg border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface text-xs font-label font-semibold text-light-muted dark:text-dark-muted hover:text-error hover:border-error/60 hover:bg-error/5 transition-colors flex items-center justify-center gap-2"
+        >
+          <FontAwesomeIcon icon={faArrowRightFromBracket} className="text-xs" />
+          <span>Sign Out</span>
+        </button>
       </div>
     </aside>
   );

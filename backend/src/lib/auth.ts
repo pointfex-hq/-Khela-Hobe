@@ -196,6 +196,9 @@ export function toUserDto(user: {
     gender?: string | null;
     age?: number | null;
     dateOfBirth?: Date | null;
+    weeklyAvailability?: string[];
+    showGeneralAreaOnly?: boolean;
+    hidePhoneUntilAccepted?: boolean;
     safetyProfile?: { safetyId: string } | null;
   } | null;
 }) {
@@ -224,6 +227,11 @@ export function toUserDto(user: {
     gender: normalizeGender(user.playerProfile?.gender),
     age: resolveProfileAge(user.playerProfile),
     dateOfBirth: user.playerProfile?.dateOfBirth ? toEpoch(user.playerProfile.dateOfBirth) : null,
+    weeklyAvailability: user.playerProfile?.weeklyAvailability ?? [],
+    privacy: {
+      showGeneralAreaOnly: user.playerProfile?.showGeneralAreaOnly ?? true,
+      hidePhoneUntilAccepted: user.playerProfile?.hidePhoneUntilAccepted ?? true,
+    },
     safetyId: user.playerProfile?.safetyProfile?.safetyId ?? `KH-${user.id.slice(-8).toUpperCase()}`,
     roles,
     primarySkillLevel: user.primarySkillLevel ?? user.playerProfile?.skillLevel ?? null,

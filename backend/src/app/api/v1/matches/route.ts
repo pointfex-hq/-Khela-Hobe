@@ -48,6 +48,8 @@ const createMatchSchema = z.object({
   minAge: z.number().int().min(0).max(99).optional(),
   maxAge: z.number().int().min(5).max(99).optional(),
   matchType: z.enum(['QUICK_MATCH', 'ORGANIZED_MATCH']).optional(),
+  status: z.enum(['OPEN', 'DRAFT']).optional(),
+  isDraft: z.boolean().optional(),
   equipment: z
     .array(
       z.object({
@@ -110,10 +112,16 @@ export async function GET(request: NextRequest) {
         ],
       });
     }
-    if (status && Object.values(MatchStatus).includes(status as MatchStatus)) {
+    if (
+      status &&
+      Object.values(MatchStatus).includes(status as MatchStatus) &&
+      (viewer?.roles.includes('ADMIN') || (status !== 'DRAFT' && status !== 'ARCHIVED'))
+    ) {
       where.status = status as MatchStatus;
     } else if (status === 'ACTIVE') {
-      where.status = { not: MatchStatus.CANCELLED };
+      where.status = { notIn: [MatchStatus.CANCELLED, MatchStatus.DRAFT, MatchStatus.ARCHIVED] };
+    } else {
+      where.status = { notIn: [MatchStatus.DRAFT, MatchStatus.ARCHIVED] };
     }
     if (skillLevel && Object.values(PlayerSkillLevel).includes(skillLevel as PlayerSkillLevel)) {
       where.skillLevel = skillLevel as PlayerSkillLevel;
@@ -155,7 +163,15 @@ export async function GET(request: NextRequest) {
           sport: true,
           organizer: { select: { id: true, fullName: true, profileImageUrl: true } },
           venue: true,
-          participants: { select: { status: true } },
+          participants: { where: { leftAt: null }, select: { userId: true, status: true, leftAt: true } },
+          ...(session?.userId
+            ? {
+                applications: {
+                  where: { userId: session.userId },
+                  select: { id: true, userId: true, status: true },
+                },
+              }
+            : {}),
           equipmentRequirements: {
             orderBy: { createdAt: 'asc' },
             include: {
@@ -169,7 +185,7 @@ export async function GET(request: NextRequest) {
       prisma.match.count({ where }),
     ]);
 
-    const payload = toPageResponse(matches.map(toMatchDto), page, size, total);
+    const payload = toPageResponse(matches.map((m) => toMatchDto(m, session?.userId)), page, size, total);
     await cacheSet(cacheKey, payload, 120);
     return ok(payload);
   } catch (error) {
@@ -253,6 +269,9 @@ export async function POST(request: NextRequest) {
     }
     const genderRestriction = (parsed.genderRestriction as MatchGenderRestriction | undefined) ?? MatchGenderRestriction.ALL;
 
+    const initialStatus =
+      parsed.isDraft || parsed.status === 'DRAFT' ? MatchStatus.DRAFT : MatchStatus.OPEN;
+
     const match = await prisma.match.create({
       data: {
         title: parsed.title,
@@ -273,7 +292,7 @@ export async function POST(request: NextRequest) {
         minimumPlayers: Math.min(parsed.capacity, parsed.minimumPlayers ?? 2),
         skillLevel: (parsed.skillLevel as PlayerSkillLevel | undefined) ?? PlayerSkillLevel.INTERMEDIATE,
         joinMode,
-        status: MatchStatus.OPEN,
+        status: initialStatus,
         feeAmount: parsed.feeAmount ?? 0,
         equipmentFee: parsed.equipmentFee ?? 0,
         allowOnlinePayment: hostCheck.isFullOrganizer ? (parsed.allowOnlinePayment ?? true) : false,
@@ -299,7 +318,7 @@ export async function POST(request: NextRequest) {
         sport: true,
         organizer: { select: { id: true, fullName: true, profileImageUrl: true } },
         venue: true,
-        participants: { select: { status: true } },
+        participants: { where: { leftAt: null }, select: { userId: true, status: true, leftAt: true } },
         equipmentRequirements: {
           orderBy: { createdAt: 'asc' },
           include: {
@@ -315,33 +334,38 @@ export async function POST(request: NextRequest) {
       data: {
         matchId: match.id,
         previousStatus: MatchStatus.PROPOSED,
-        newStatus: MatchStatus.OPEN,
+        newStatus: initialStatus,
         changedBy: session.userId,
-        notes: 'Match created',
+        notes: initialStatus === MatchStatus.DRAFT ? 'Match saved as draft' : 'Match created',
       },
     });
 
-    const dto = toMatchDto(match);
+    const dto = toMatchDto(match, session.userId);
     await invalidateMatchesCache(match.id);
 
-    broadcastAreaMatchAlert({
-      kind: 'Match',
-      title: match.title,
-      sport: sport.name,
-      city,
-      area,
-      venue: locationName,
-      schedule: startTime.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }),
-      link: `/matches/${match.id}`,
-      excludeUserId: session.userId,
-    }).catch(() => {});
+    if (initialStatus === MatchStatus.OPEN) {
+      broadcastAreaMatchAlert({
+        kind: 'Match',
+        title: match.title,
+        sport: sport.name,
+        city,
+        area,
+        venue: locationName,
+        schedule: startTime.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }),
+        link: `/matches/${match.id}`,
+        excludeUserId: session.userId,
+      }).catch(() => {});
+    }
 
     await recordAuditLog({
       userId: session.userId,
-      action: 'MATCH_CREATED',
+      action: initialStatus === MatchStatus.DRAFT ? 'MATCH_DRAFTED' : 'MATCH_CREATED',
       entityType: 'MATCH',
       entityId: match.id,
-      notes: `Published match "${match.title}" in ${area || city}`,
+      notes:
+        initialStatus === MatchStatus.DRAFT
+          ? `Saved draft match "${match.title}" in ${area || city}`
+          : `Published match "${match.title}" in ${area || city}`,
       request,
     });
 

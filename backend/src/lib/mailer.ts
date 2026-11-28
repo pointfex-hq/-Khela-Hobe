@@ -15,8 +15,18 @@ export interface SendEmailResult {
   error?: string;
 }
 
-let cachedTransporter: Transporter | null = null;
-let cachedProviderKey: string | null = null;
+const cachedTransporters = new Map<string, Transporter>();
+
+function getOrCreateTransporter(
+  key: string,
+  factory: () => Transporter
+): Transporter {
+  const existing = cachedTransporters.get(key);
+  if (existing) return existing;
+  const created = factory();
+  cachedTransporters.set(key, created);
+  return created;
+}
 
 function parseSenderAddress(rawFrom: string): { name: string; email: string } {
   const trimmed = rawFrom.trim();
@@ -30,38 +40,29 @@ function parseSenderAddress(rawFrom: string): { name: string; email: string } {
   return { name: 'Khela Hobe', email: trimmed };
 }
 
-function getSmtpTransporter(): { transporter: Transporter; provider: 'brevo' | 'gmail' | 'smtp'; from: string } | null {
-  const brevoSmtpUser = (process.env.BREVO_SMTP_USER || '').trim();
-  const brevoSmtpKey = (process.env.BREVO_SMTP_KEY || '').trim();
-  if (brevoSmtpUser && brevoSmtpKey) {
-    const key = `brevo:${brevoSmtpUser}`;
-    if (!cachedTransporter || cachedProviderKey !== key) {
-      cachedTransporter = nodemailer.createTransport({
-        host: 'smtp-relay.brevo.com',
-        port: Number(process.env.BREVO_SMTP_PORT || 587),
-        secure: false,
-        auth: { user: brevoSmtpUser, pass: brevoSmtpKey },
-      });
-      cachedProviderKey = key;
-    }
-    const senderEmail = (process.env.BREVO_SENDER_EMAIL || brevoSmtpUser).trim();
-    const from = (process.env.EMAIL_FROM || `Khela Hobe <${senderEmail}>`).trim();
-    return { transporter: cachedTransporter, provider: 'brevo', from };
-  }
+function getSmtpTransporters(): Array<{
+  transporter: Transporter;
+  provider: 'brevo' | 'gmail' | 'smtp';
+  from: string;
+}> {
+  const list: Array<{
+    transporter: Transporter;
+    provider: 'brevo' | 'gmail' | 'smtp';
+    from: string;
+  }> = [];
 
   const gmailUser = (process.env.GMAIL_USER || '').trim();
   const gmailPass = (process.env.GMAIL_APP_PASSWORD || '').trim();
   if (gmailUser && gmailPass) {
     const key = `gmail:${gmailUser}`;
-    if (!cachedTransporter || cachedProviderKey !== key) {
-      cachedTransporter = nodemailer.createTransport({
+    const transporter = getOrCreateTransporter(key, () =>
+      nodemailer.createTransport({
         service: 'gmail',
         auth: { user: gmailUser, pass: gmailPass },
-      });
-      cachedProviderKey = key;
-    }
+      })
+    );
     const from = (process.env.EMAIL_FROM || `Khela Hobe <${gmailUser}>`).trim();
-    return { transporter: cachedTransporter, provider: 'gmail', from };
+    list.push({ transporter, provider: 'gmail', from });
   }
 
   const smtpHost = (process.env.SMTP_HOST || '').trim();
@@ -69,20 +70,36 @@ function getSmtpTransporter(): { transporter: Transporter; provider: 'brevo' | '
   const smtpPass = (process.env.SMTP_PASS || '').trim();
   if (smtpHost && smtpUser && smtpPass) {
     const key = `smtp:${smtpHost}:${smtpUser}`;
-    if (!cachedTransporter || cachedProviderKey !== key) {
-      cachedTransporter = nodemailer.createTransport({
+    const transporter = getOrCreateTransporter(key, () =>
+      nodemailer.createTransport({
         host: smtpHost,
         port: Number(process.env.SMTP_PORT || 587),
         secure: Number(process.env.SMTP_PORT || 587) === 465,
         auth: { user: smtpUser, pass: smtpPass },
-      });
-      cachedProviderKey = key;
-    }
+      })
+    );
     const from = (process.env.EMAIL_FROM || `Khela Hobe <${smtpUser}>`).trim();
-    return { transporter: cachedTransporter, provider: 'smtp', from };
+    list.push({ transporter, provider: 'smtp', from });
   }
 
-  return null;
+  const brevoSmtpUser = (process.env.BREVO_SMTP_USER || '').trim();
+  const brevoSmtpKey = (process.env.BREVO_SMTP_KEY || '').trim();
+  if (brevoSmtpUser && brevoSmtpKey) {
+    const key = `brevo:${brevoSmtpUser}`;
+    const transporter = getOrCreateTransporter(key, () =>
+      nodemailer.createTransport({
+        host: 'smtp-relay.brevo.com',
+        port: Number(process.env.BREVO_SMTP_PORT || 587),
+        secure: false,
+        auth: { user: brevoSmtpUser, pass: brevoSmtpKey },
+      })
+    );
+    const senderEmail = (process.env.BREVO_SENDER_EMAIL || brevoSmtpUser).trim();
+    const from = (process.env.EMAIL_FROM || `Khela Hobe <${senderEmail}>`).trim();
+    list.push({ transporter, provider: 'brevo', from });
+  }
+
+  return list;
 }
 
 /**
@@ -157,8 +174,9 @@ export async function sendEmail({ to, subject, html, text }: SendEmailInput): Pr
     }
   }
 
-  const smtp = getSmtpTransporter();
-  if (smtp) {
+  let lastError: string | undefined;
+  const smtpCandidates = getSmtpTransporters();
+  for (const smtp of smtpCandidates) {
     try {
       const info = await smtp.transporter.sendMail({
         from: smtp.from,
@@ -169,13 +187,17 @@ export async function sendEmail({ to, subject, html, text }: SendEmailInput): Pr
       });
       return { delivered: true, provider: smtp.provider, id: info.messageId };
     } catch (err) {
-      console.error(`[Mailer ${smtp.provider} Error]`, err);
-      return {
-        delivered: false,
-        provider: smtp.provider,
-        error: err instanceof Error ? err.message : 'SMTP delivery failed',
-      };
+      lastError = err instanceof Error ? err.message : 'SMTP delivery failed';
+      console.error(`[Mailer ${smtp.provider} Error]`, lastError);
     }
+  }
+
+  if (smtpCandidates.length > 0) {
+    return {
+      delivered: false,
+      provider: smtpCandidates[smtpCandidates.length - 1].provider,
+      error: lastError || 'SMTP delivery failed',
+    };
   }
 
   console.info(`[Mailer Preview -> ${cleanTo}] ${subject}`);

@@ -5,6 +5,7 @@ import prisma from '@/lib/prisma';
 import { fail, handleRouteError, ok } from '@/lib/http';
 import { verifySession } from '@/lib/auth';
 import { toApplicationDto } from '@/lib/mappers';
+import { invalidateMatchesCache } from '@/lib/cache';
 import { checkMatchEligibility, getViewerEligibilityProfile } from '@/lib/eligibility';
 
 const applySchema = z.object({
@@ -104,6 +105,7 @@ export async function POST(
       });
     }
 
+    await invalidateMatchesCache(id);
     return ok(toApplicationDto(application), 201);
   } catch (error) {
     return handleRouteError(error);

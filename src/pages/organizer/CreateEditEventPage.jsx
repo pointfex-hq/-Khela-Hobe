@@ -19,6 +19,7 @@ import { useAppStore } from '../../store/useAppStore';
 import { useAuth } from '../../hooks/useAuth';
 import { ROLES } from '../../constants/roles';
 import LocationPickerMap from '../../components/common/LocationPickerMap';
+import { MATCH_GENDER_OPTIONS } from '../../utils/matchEligibility';
 import { toastService } from '../../components/feedback/toastService';
 import { ROUTES } from '../../constants/routes';
 
@@ -63,6 +64,9 @@ export const CreateEditEventPage = ({ isEdit = false }) => {
       entryFee: 0,
       paymentMode: 'OPTIONAL_VENUE',
       requireTeamApproval: true,
+      genderRestriction: 'ALL',
+      minAge: 0,
+      maxAge: 99,
       spectatorMode: 'OPEN_FREE',
       spectatorCapacity: 100,
       ticketPrice: 100,
@@ -106,6 +110,9 @@ export const CreateEditEventPage = ({ isEdit = false }) => {
               entryFee: e.entryFee ?? 0,
               paymentMode: e.paymentMode || 'OPTIONAL_VENUE',
               requireTeamApproval: e.requireTeamApproval ?? true,
+              genderRestriction: e.genderRestriction || 'ALL',
+              minAge: typeof e.minAge === 'number' ? e.minAge : 0,
+              maxAge: typeof e.maxAge === 'number' ? e.maxAge : 99,
               spectatorMode: e.spectatorMode || 'OPEN_FREE',
               spectatorCapacity: e.spectatorCapacity ?? 100,
               ticketPrice: e.ticketPrice ?? 0,
@@ -196,6 +203,13 @@ export const CreateEditEventPage = ({ isEdit = false }) => {
   };
 
   const onSubmit = async (formData) => {
+    const minAge = Math.max(0, Math.min(99, parseInt(String(formData.minAge ?? 0), 10) || 0));
+    const maxAge = Math.max(5, Math.min(99, parseInt(String(formData.maxAge ?? 99), 10) || 99));
+    if (minAge > maxAge) {
+      toastService.error('Minimum age cannot exceed maximum age.');
+      return;
+    }
+
     setLoading(true);
     try {
       const payload = {
@@ -215,6 +229,9 @@ export const CreateEditEventPage = ({ isEdit = false }) => {
         entryFee: formData.paymentMode === 'OPEN_FREE' ? 0 : Number(formData.entryFee) || 0,
         paymentMode: formData.paymentMode || 'OPTIONAL_VENUE',
         requireTeamApproval: Boolean(formData.requireTeamApproval),
+        genderRestriction: formData.genderRestriction || 'ALL',
+        minAge,
+        maxAge,
         spectatorMode: formData.spectatorMode || 'OPEN_FREE',
         spectatorCapacity:
           formData.spectatorMode === 'LIMITED_TICKETS'
@@ -492,9 +509,50 @@ export const CreateEditEventPage = ({ isEdit = false }) => {
               <div>
                 <span className="font-label text-xs font-bold block">Require Organizer Team Approval</span>
                 <span className="font-body text-[11px] text-light-muted dark:text-dark-muted">
-                  Review submitted team rosters &amp; Safety IDs before confirming their slot
+                  Review submitted team rosters &amp; User IDs before confirming their slot
                 </span>
               </div>
+            </label>
+          </div>
+
+          {/* Gender & Age Eligibility Limits */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-light-border dark:border-dark-border">
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-label-md font-semibold">Gender Eligibility</span>
+              <select
+                {...register('genderRestriction')}
+                className="w-full px-3.5 py-2.5 rounded-md bg-light-background dark:bg-dark-background border border-light-border dark:border-dark-border font-body text-body-md focus:border-primary focus:outline-none"
+              >
+                {MATCH_GENDER_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-label-md font-semibold">Minimum Age (0 = Any)</span>
+              <input
+                type="number"
+                min="0"
+                max="99"
+                {...register('minAge', { min: 0, max: 99 })}
+                placeholder="0"
+                className="w-full px-3.5 py-2.5 rounded-md bg-light-background dark:bg-dark-background border border-light-border dark:border-dark-border font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-label-md font-semibold">Maximum Age (99 = Any)</span>
+              <input
+                type="number"
+                min="5"
+                max="99"
+                {...register('maxAge', { min: 5, max: 99 })}
+                placeholder="99"
+                className="w-full px-3.5 py-2.5 rounded-md bg-light-background dark:bg-dark-background border border-light-border dark:border-dark-border font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
+              />
             </label>
           </div>
 

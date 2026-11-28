@@ -407,13 +407,23 @@ export const LandingPage = () => {
                     <span className="font-body text-xs text-light-muted dark:text-dark-muted truncate">
                       Org: {m.organizerName}
                     </span>
-                    <Button
-                      variant={isApproval ? 'secondary' : 'primary'}
-                      size="sm"
-                      onClick={() => setReservingMatch(m)}
-                    >
-                      {isApproval ? 'Apply' : 'Join Match'}
-                    </Button>
+                    {m.viewerHasJoined ? (
+                      <Button variant="secondary" size="sm" disabled>
+                        Joined
+                      </Button>
+                    ) : m.viewerHasApplied ? (
+                      <Button variant="tertiary" size="sm" disabled>
+                        Applied
+                      </Button>
+                    ) : (
+                      <Button
+                        variant={isApproval ? 'secondary' : 'primary'}
+                        size="sm"
+                        onClick={() => setReservingMatch(m)}
+                      >
+                        {isApproval ? 'Apply' : 'Join Match'}
+                      </Button>
+                    )}
                   </footer>
                 </article>
               );

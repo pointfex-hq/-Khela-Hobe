@@ -8,6 +8,9 @@ import {
   faXmark,
   faInbox,
   faShieldHalved,
+  faStar,
+  faUser,
+  faLocationDot,
 } from '@fortawesome/free-solid-svg-icons';
 import { applicationService } from '../../services/endpoints/applicationService';
 import { matchService } from '../../services/endpoints/matchService';
@@ -15,6 +18,8 @@ import LoadingSpinner from '../../components/feedback/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import Pagination from '../../components/common/Pagination';
 import { toastService } from '../../components/feedback/toastService';
+import { formatProfileGenderLabel } from '../../utils/matchEligibility';
+import { toDisplaySkillLevel } from '../../utils/dtoMappers';
 import { ROUTES } from '../../constants/routes';
 
 export const ApplicationReviewPage = () => {
@@ -221,7 +226,7 @@ export const ApplicationReviewPage = () => {
                         {(app.applicantName || 'P').charAt(0).toUpperCase()}
                       </div>
                     )}
-                    <div className="flex flex-col gap-1 min-w-0">
+                    <div className="flex flex-col gap-2 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <h2 className="font-headline text-title-md font-bold truncate">
                           {app.applicantName}
@@ -231,22 +236,65 @@ export const ApplicationReviewPage = () => {
                             {app.matchTitle}
                           </span>
                         )}
-                        {app.skill && (
+                        {(app.applicantSkillLevel || app.skill) && (
                           <span className="px-2 py-0.5 rounded-full bg-light-surface-elevated dark:bg-dark-surface-elevated text-primary font-label text-label-sm font-semibold">
-                            {app.skill}
+                            {toDisplaySkillLevel(app.applicantSkillLevel || app.skill)}
+                          </span>
+                        )}
+                        {app.applicantSafetyId && (
+                          <span className="px-2 py-0.5 rounded bg-secondary/10 text-secondary font-mono text-[11px] font-semibold">
+                            ID: {app.applicantSafetyId}
                           </span>
                         )}
                       </div>
-                      <p className="font-body text-body-sm text-light-muted dark:text-dark-muted">
-                        {app.role || 'Player'}
-                        {app.location ? ` • ${app.location}` : ''}
-                      </p>
-                      {app.note && (
-                        <p className="font-body text-xs text-light-on-surface dark:text-dark-on-surface italic mt-0.5">
-                          &ldquo;{app.note}&rdquo;
+
+                      {/* Player Basic Information & Match Stats */}
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-light-background dark:bg-dark-background border border-light-border dark:border-dark-border font-medium">
+                          <FontAwesomeIcon icon={faUser} className="text-[10px] text-primary" />
+                          <span>
+                            {typeof app.applicantAge === 'number' ? `${app.applicantAge} yrs` : 'Age N/A'}
+                            {' • '}
+                            {app.applicantGender ? formatProfileGenderLabel(app.applicantGender) : 'Gender N/A'}
+                          </span>
+                        </span>
+                        {(app.applicantArea || app.applicantCity || app.location) && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-light-background dark:bg-dark-background border border-light-border dark:border-dark-border text-light-muted dark:text-dark-muted">
+                            <FontAwesomeIcon icon={faLocationDot} className="text-[10px] text-secondary" />
+                            <span>
+                              {[app.applicantArea, app.applicantCity].filter(Boolean).join(', ') || app.location}
+                            </span>
+                          </span>
+                        )}
+                        {app.applicantStats && (
+                          <>
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-success/10 text-success font-semibold tabular-nums">
+                              {app.applicantStats.showUpRate ?? 100}% Show-Up ({app.applicantStats.matchesPlayed ?? 0} played
+                              {app.applicantStats.noShowCount ? ` • ${app.applicantStats.noShowCount} no-show` : ''})
+                            </span>
+                            {app.applicantStats.ratingAvg !== null && app.applicantStats.ratingAvg !== undefined && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-warning/10 text-warning font-semibold tabular-nums">
+                                <FontAwesomeIcon icon={faStar} className="text-[10px]" />
+                                <span>
+                                  {app.applicantStats.ratingAvg} ({app.applicantStats.ratingCount || 0})
+                                </span>
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </div>
+
+                      {app.applicantBio && (
+                        <p className="font-body text-xs text-light-muted dark:text-dark-muted line-clamp-2">
+                          {app.applicantBio}
                         </p>
                       )}
-                      <p className="font-body text-body-sm text-light-muted dark:text-dark-muted tabular-nums">
+                      {app.note && (
+                        <p className="font-body text-xs text-light-on-surface dark:text-dark-on-surface italic">
+                          Note: &ldquo;{app.note}&rdquo;
+                        </p>
+                      )}
+                      <p className="font-body text-xs text-light-muted dark:text-dark-muted tabular-nums">
                         Applied {app.appliedAt}
                       </p>
                     </div>

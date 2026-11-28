@@ -1,4 +1,4 @@
-import { formatDateDhaka, formatTimeDhaka, formatIsoDateDhaka, formatDateTimeDhaka } from './formatters';
+import { toDate, formatDateDhaka, formatTimeDhaka, formatIsoDateDhaka, formatDateTimeDhaka } from './formatters';
 
 /**
  * Unwrap one level of the standard backend ApiResponse<T> envelope:
@@ -79,6 +79,11 @@ export function normalizeUser(u) {
     gender: u.gender || null,
     age: typeof u.age === 'number' ? u.age : null,
     dateOfBirth: u.dateOfBirth || null,
+    weeklyAvailability: Array.isArray(u.weeklyAvailability) ? u.weeklyAvailability : [],
+    privacy: u.privacy || {
+      showGeneralAreaOnly: true,
+      hidePhoneUntilAccepted: true,
+    },
     skillLevel: u.skillLevel || toDisplaySkillLevel(u.primarySkillLevel),
     status: u.status || (u.active === false ? 'Suspended' : 'Active'),
   };
@@ -114,7 +119,9 @@ export function normalizeMatch(m) {
   }
 
   let state = 'open';
-  if (backendStatus === 'CANCELLED' || backendStatus === 'EXPIRED') state = 'cancelled';
+  if (backendStatus === 'DRAFT') state = 'draft';
+  else if (backendStatus === 'ARCHIVED') state = 'archived';
+  else if (backendStatus === 'CANCELLED' || backendStatus === 'EXPIRED') state = 'cancelled';
   else if (backendStatus === 'COMPLETED') state = 'completed';
   else if (backendStatus === 'IN_PROGRESS') state = 'in-progress';
   else if (backendStatus === 'FULL' || availableSlots <= 0) state = 'full';
@@ -152,12 +159,22 @@ export function normalizeMatch(m) {
       label: loc.area || loc.city || 'Dhaka',
     },
     date: formatIsoDateDhaka(m.startTime) || '',
+    startTimeMs: toDate(m.startTime)?.getTime() ?? null,
+    endTimeMs: toDate(m.endTime)?.getTime() ?? null,
     time: timeRange,
     timeDisplay: schedule,
     schedule,
     totalSlots: capacity,
     filledSlots: confirmedCount,
     availableSlots,
+    viewerHasJoined: Boolean(m.viewerHasJoined),
+    viewerHasApplied: Boolean(m.viewerHasApplied),
+    viewerJoinState:
+      m.viewerJoinState ||
+      (m.viewerHasJoined ? 'JOINED' : m.viewerHasApplied ? 'APPLIED' : 'NONE'),
+    viewerParticipantStatus: m.viewerParticipantStatus ?? null,
+    viewerApplicationStatus: m.viewerApplicationStatus ?? null,
+    viewerApplicationId: m.viewerApplicationId ?? null,
     skillLevel: toDisplaySkillLevel(m.skillLevel),
     joinMode,
     mode: backendMode,
@@ -190,7 +207,10 @@ export function normalizeParticipant(p) {
     avatar: p.avatar ?? p.profileImageUrl ?? null,
     profileImageUrl: p.profileImageUrl ?? p.avatar ?? null,
     joinedAt: typeof p.joinedAt === 'number' ? formatDateTimeDhaka(p.joinedAt) : p.joinedAt,
-    checkedIn: p.checkedIn ?? (p.status === 'CHECKED_IN' || p.status === 'ATTENDED'),
+    passToken: p.passToken ?? null,
+    passStatus: p.passStatus ?? 'ACTIVE',
+    checkedIn: p.checkedIn ?? (Boolean(p.checkedInAt) || p.passStatus === 'USED' || p.status === 'CHECKED_IN' || p.status === 'ATTENDED'),
+    checkedInAt: typeof p.checkedInAt === 'number' ? formatDateTimeDhaka(p.checkedInAt) : p.checkedInAt || null,
     role: p.role || 'Player',
     skill: p.skill || 'Intermediate',
   };
@@ -213,6 +233,14 @@ export function normalizeApplication(a) {
     name: a.applicantName || a.name,
     applicantName: a.applicantName || a.name || 'Applicant',
     avatar: a.applicantProfileImageUrl ?? a.avatar ?? null,
+    applicantAge: a.applicantAge ?? null,
+    applicantGender: a.applicantGender ?? null,
+    applicantCity: a.applicantCity ?? null,
+    applicantArea: a.applicantArea ?? null,
+    applicantSkillLevel: a.applicantSkillLevel ?? null,
+    applicantBio: a.applicantBio ?? null,
+    applicantSafetyId: a.applicantSafetyId ?? null,
+    applicantStats: a.applicantStats ?? null,
     status: statusMap[rawStatus] || rawStatus.toLowerCase(),
     rawStatus,
     playerNote: a.message ?? a.playerNote ?? null,

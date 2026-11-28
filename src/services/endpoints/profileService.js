@@ -41,6 +41,21 @@ function buildUpdateProfilePayload(payload = {}) {
     dto.primarySkillLevel = toBackendSkillLevel(skill);
   }
 
+  if (Array.isArray(payload.weeklyAvailability)) {
+    dto.weeklyAvailability = payload.weeklyAvailability;
+  }
+
+  if (payload.privacy && typeof payload.privacy === 'object') {
+    dto.privacy = {
+      ...(typeof payload.privacy.showGeneralAreaOnly === 'boolean'
+        ? { showGeneralAreaOnly: payload.privacy.showGeneralAreaOnly }
+        : {}),
+      ...(typeof payload.privacy.hidePhoneUntilAccepted === 'boolean'
+        ? { hidePhoneUntilAccepted: payload.privacy.hidePhoneUntilAccepted }
+        : {}),
+    };
+  }
+
   if (Array.isArray(payload.sportsPreferences)) {
     dto.sportsPreferences = payload.sportsPreferences
       .filter((s) => s?.sportId)

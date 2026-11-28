@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { checkDdosAndRateLimit, extractClientIp } from '@/lib/ddosGuard';
 
 const DEFAULT_ORIGINS = [
   'http://localhost:5173',
@@ -38,6 +39,28 @@ export function middleware(request: NextRequest) {
 
   if (request.method === 'OPTIONS') {
     return new NextResponse(null, { status: 204, headers: corsHeaders });
+  }
+
+  const clientIp = extractClientIp(request.headers);
+  const guardResult = checkDdosAndRateLimit(clientIp, request.nextUrl.pathname);
+  if (!guardResult.allowed) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: {
+          code: guardResult.code,
+          message: guardResult.message,
+        },
+        timestamp: Date.now() / 1000,
+      },
+      {
+        status: guardResult.status,
+        headers: {
+          ...corsHeaders,
+          'Retry-After': String(guardResult.retryAfterSeconds),
+        },
+      }
+    );
   }
 
   const response = NextResponse.next();

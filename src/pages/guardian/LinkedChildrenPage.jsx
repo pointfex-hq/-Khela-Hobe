@@ -61,12 +61,12 @@ export const LinkedChildrenPage = () => {
     e.preventDefault();
     const cleanId = safetyIdInput.trim().toUpperCase();
     if (!cleanId) {
-      toastService.error('Please enter a valid Child Safety ID.');
+      toastService.error('Please enter a valid Child User ID.');
       return;
     }
 
     if (user?.safetyId && cleanId === String(user.safetyId).trim().toUpperCase()) {
-      toastService.error('You cannot enter your own Safety ID to link to your own account.');
+      toastService.error('You cannot enter your own User ID to link to your own account.');
       return;
     }
 
@@ -159,7 +159,7 @@ export const LinkedChildrenPage = () => {
             </h2>
           </div>
           <p className="font-body text-xs sm:text-sm text-light-muted dark:text-dark-muted">
-            Enter your child&apos;s Safety ID to send a linking request. A Safety ID only initiates
+            Enter your child&apos;s User ID to send a linking request. A User ID only initiates
             verification—no activity is visible until the child approves and backend authorization completes.
           </p>
         </div>
@@ -167,7 +167,7 @@ export const LinkedChildrenPage = () => {
         <form onSubmit={handleSendLinkRequest} className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3 pt-2">
           <div className="flex-1 flex flex-col gap-1.5">
             <label htmlFor="safetyIdInput" className="font-label text-xs font-semibold text-light-on-surface dark:text-dark-on-surface">
-              Child Safety ID
+              Child User ID
             </label>
             <input
               id="safetyIdInput"
@@ -293,7 +293,7 @@ export const LinkedChildrenPage = () => {
                       {req.name}
                     </h3>
                     <p className="font-mono text-xs text-light-muted dark:text-dark-muted mt-0.5">
-                      Safety ID: {req.safetyId}
+                      User ID: {req.safetyId}
                     </p>
                   </div>
                   <Badge variant="warning" size="sm" hasDot>
@@ -335,7 +335,7 @@ export const LinkedChildrenPage = () => {
         }
         message={
           dialogState.actionType === 'revoke'
-            ? 'This will immediately disconnect guardian oversight and hide all match activities for this account. You will need to reissue a Safety ID to re-link.'
+            ? 'This will immediately disconnect guardian oversight and hide all match activities for this account. You will need to reissue a User ID to re-link.'
             : 'Are you sure you want to cancel this pending linking request? The child will not receive further notifications.'
         }
         confirmText={dialogState.actionType === 'revoke' ? 'Revoke Link' : 'Confirm Cancellation'}

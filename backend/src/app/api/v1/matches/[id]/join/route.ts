@@ -8,6 +8,7 @@ import { invalidateMatchesCache } from '@/lib/cache';
 import { sendPreferenceAwareEmail } from '@/lib/emailDispatcher';
 import { matchJoinConfirmedEmailTemplate } from '@/lib/emailTemplates';
 import { checkMatchEligibility, getViewerEligibilityProfile } from '@/lib/eligibility';
+import { generateMatchPassData } from '@/lib/matchPasses';
 
 export async function POST(
   request: NextRequest,
@@ -26,7 +27,7 @@ export async function POST(
       const match = await tx.match.findUnique({
         where: { id },
         include: {
-          participants: { where: { status: ParticipantStatus.CONFIRMED } },
+          participants: { where: { status: ParticipantStatus.CONFIRMED, leftAt: null } },
         },
       });
 
@@ -65,11 +66,13 @@ export async function POST(
         throw { code: 'CUSTOM_BAD_REQUEST', message: 'This match is already full' };
       }
 
+      const passData = generateMatchPassData();
       const created = await tx.matchParticipant.create({
         data: {
           matchId: id,
           userId: session.userId,
           status: ParticipantStatus.CONFIRMED,
+          ...passData,
         },
         include: {
           user: { select: { fullName: true, profileImageUrl: true } },
@@ -109,7 +112,10 @@ export async function POST(
       return created;
     });
 
-    const dto = toParticipantDto(participant);
+    const dto = {
+      ...toParticipantDto(participant),
+      passCode: participant.passCode,
+    };
     await invalidateMatchesCache(id);
 
     const matchDetails = await prisma.match.findUnique({

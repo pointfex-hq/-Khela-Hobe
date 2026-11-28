@@ -76,6 +76,15 @@ export const userService = {
     };
   },
 
+  updateUserRoles: async (id, roles = []) => {
+    const response = await apiClient.patch(`/admin/users/${id}/roles`, { roles });
+    return {
+      success: true,
+      data: normalizeUser(unwrapEnvelope(response)),
+      message: 'Account access roles updated successfully.',
+    };
+  },
+
   deleteUser: async (id) => {
     await apiClient.delete(`/admin/users/${id}`);
     return {

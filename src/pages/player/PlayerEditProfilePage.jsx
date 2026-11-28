@@ -21,11 +21,13 @@ import { useAppStore } from '../../store/useAppStore';
 import { toastService } from '../../components/feedback/toastService';
 import LoadingSpinner from '../../components/feedback/LoadingSpinner';
 import GoogleAccountCard from '../../components/auth/GoogleAccountCard';
+import { PROFILE_GENDER_OPTIONS, computeAgeFromDateOfBirth } from '../../utils/matchEligibility';
 import { ROUTES } from '../../constants/routes';
 
 export const PlayerEditProfilePage = () => {
   const navigate = useNavigate();
-  const { updateUserState } = useAuth();
+  const { user, updateUserState } = useAuth();
+  const isGoogleUser = Boolean(user?.googleLinked || user?.googleEmail);
   const fileInputRef = useRef(null);
 
   const sportsCatalog = useAppStore((s) => s.sports);
@@ -67,11 +69,14 @@ export const PlayerEditProfilePage = () => {
       phoneNumber: '',
       city: 'Dhaka',
       area: '',
-      age: '',
+      dateOfBirth: '',
       gender: '',
       bio: '',
     },
   });
+
+  const watchedDob = watch('dateOfBirth');
+  const computedAge = computeAgeFromDateOfBirth(watchedDob);
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -87,21 +92,21 @@ export const PlayerEditProfilePage = () => {
         }
         if (res?.data) {
           const d = res.data;
+          const formattedDob = d.dateOfBirth
+            ? new Date(d.dateOfBirth).toISOString().slice(0, 10)
+            : '';
           reset({
             name: d.name || '',
             phoneNumber: d.phoneNumber || d.phone || '',
             city: d.city || 'Dhaka',
             area: d.area || '',
-            age: typeof d.age === 'number' ? String(d.age) : '',
+            dateOfBirth: formattedDob,
             gender: d.gender || '',
             bio: d.bio || '',
           });
           setAvatarUrl(d.avatar || '');
           setSportsList(d.sportsPreferences || []);
-          setAvailability(d.weeklyAvailability || [
-            'Weekdays 6:00 PM – 10:00 PM',
-            'Friday Morning (7:00 AM – 11:00 AM)',
-          ]);
+          setAvailability(Array.isArray(d.weeklyAvailability) ? d.weeklyAvailability : []);
           setPrivacy(d.privacy || {
             showGeneralAreaOnly: true,
             hidePhoneUntilAccepted: true,
@@ -122,8 +127,8 @@ export const PlayerEditProfilePage = () => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 2 * 1024 * 1024) {
-      toastService.error('Image exceeds 2 MB limit. Please select a smaller photo.');
+    if (file.size > 10 * 1024 * 1024) {
+      toastService.error('Image exceeds 10 MB limit. Please select a smaller photo.');
       return;
     }
 
@@ -206,14 +211,20 @@ export const PlayerEditProfilePage = () => {
     try {
       const orderedSports = [...sportsList].sort((a, b) => Number(Boolean(b.isPrimary)) - Number(Boolean(a.isPrimary)));
       const primarySport = orderedSports[0];
+      const dobAge = formData.dateOfBirth
+        ? computeAgeFromDateOfBirth(formData.dateOfBirth)
+        : null;
       const payload = {
         fullName: formData.name,
         phoneNumber: formData.phoneNumber,
         city: formData.city || 'Dhaka',
         area: formData.area,
-        age: formData.age ? parseInt(String(formData.age), 10) : null,
+        dateOfBirth: formData.dateOfBirth || null,
+        age: dobAge,
         gender: formData.gender || null,
         bio: formData.bio,
+        weeklyAvailability: availability,
+        privacy,
         primarySkillLevel: primarySport?.skillLevel || undefined,
         sportsPreferences: orderedSports.map((sp) => ({
           sportId: sp.sportId,
@@ -342,7 +353,7 @@ export const PlayerEditProfilePage = () => {
                 </button>
               </div>
               <p className="font-body text-body-sm text-light-muted dark:text-dark-muted">
-                JPG or PNG up to 2 MB. Clear face photos help teammates recognize you at the turf.
+                JPG, PNG, or WebP up to 5 MB (auto-compressed). Clear face photos help teammates recognize you at the turf.
               </p>
             </div>
           </div>
@@ -418,21 +429,24 @@ export const PlayerEditProfilePage = () => {
             </label>
 
             <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-md font-semibold">Age (Years)</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-label text-label-md font-semibold">Date of Birth</span>
+                {computedAge !== null && (
+                  <span className="px-2 py-0.5 rounded-full bg-primary/15 text-primary font-label text-xs font-semibold tabular-nums">
+                    Age: {computedAge} yrs
+                  </span>
+                )}
+              </div>
               <input
-                type="number"
-                min="8"
-                max="100"
-                {...register('age', {
-                  min: { value: 8, message: 'Age must be at least 8' },
-                  max: { value: 100, message: 'Age must be 100 or below' },
-                })}
-                placeholder="e.g. 22"
+                type="date"
+                max={new Date().toISOString().slice(0, 10)}
+                {...register('dateOfBirth')}
                 className="w-full px-3.5 py-2.5 rounded-md bg-light-background dark:bg-dark-background border border-light-border dark:border-dark-border font-body text-body-md tabular-nums focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
               />
-              {errors.age && <span className="text-error text-xs">{errors.age.message}</span>}
               <span className="font-body text-body-sm text-light-muted dark:text-dark-muted">
-                Used to match you with age-specific fixtures.
+                {isGoogleUser && !watchedDob
+                  ? 'Signed in with Google — enter your Date of Birth manually so we can calculate your age for age-restricted matches.'
+                  : 'Your age is calculated automatically from your Date of Birth.'}
               </span>
             </label>
 

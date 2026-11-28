@@ -31,7 +31,9 @@ export const EventCard = ({
     image = '/src/assets/images/futsal_night.jpg',
   } = event || {};
 
-  const isRegistrationOpen = status === 'REGISTRATION_OPEN';
+  const statusUpper = String(status || '').toUpperCase();
+  const isFinished = ['COMPLETED', 'FINISHED', 'ENDED', 'CANCELLED'].includes(statusUpper);
+  const isRegistrationOpen = !isFinished && (statusUpper === 'REGISTRATION_OPEN' || statusUpper === 'APPROVED');
 
   return (
     <article
@@ -99,12 +101,11 @@ export const EventCard = ({
         </div>
 
         <Button
-          variant="primary"
+          variant={isFinished ? 'secondary' : 'primary'}
           size="sm"
-          disabled={!isRegistrationOpen}
           onClick={() => onRegister && onRegister(id)}
         >
-          {isRegistrationOpen ? 'Register Team' : 'Completed'}
+          {isFinished ? 'View Results' : isRegistrationOpen ? 'Register Team' : 'View Results'}
         </Button>
       </div>
     </article>

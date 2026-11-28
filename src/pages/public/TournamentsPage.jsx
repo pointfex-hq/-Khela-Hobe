@@ -18,6 +18,7 @@ import LoadingSpinner from '../../components/feedback/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import Pagination from '../../components/common/Pagination';
 import { toastService } from '../../components/feedback/toastService';
+import { formatMatchGenderLabel, formatMatchAgeLabel } from '../../utils/matchEligibility';
 import { ROUTES } from '../../constants/routes';
 
 export const TournamentsPage = () => {
@@ -33,23 +34,42 @@ export const TournamentsPage = () => {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
+  const storeTournaments = useAppStore((s) => s.tournaments);
+  const fetchTournaments = useAppStore((s) => s.fetchTournaments);
   const sportsCatalog = useAppStore((s) => s.sports);
   const fetchSports = useAppStore((s) => s.fetchSports);
   const zonesCatalog = useAppStore((s) => s.zones);
   const fetchLocations = useAppStore((s) => s.fetchLocations);
 
+  const isDefaultView =
+    page === 1 &&
+    selectedSport === 'All Sports' &&
+    selectedCity === 'All Bangladesh' &&
+    !searchQuery.trim();
+
   const loadTournaments = async (targetPage = page) => {
-    setLoading(true);
+    if (isDefaultView && storeTournaments.length > 0) {
+      setTournaments(storeTournaments);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     try {
-      const res = await eventService.getPublicEvents({
-        page: targetPage - 1,
-        size: 9,
-        ...(selectedSport !== 'All Sports' ? { sport: selectedSport } : {}),
-        ...(selectedCity !== 'All Bangladesh' ? { city: selectedCity } : {}),
-        ...(searchQuery.trim() ? { q: searchQuery.trim() } : {}),
-      });
-      setTournaments(res.data || []);
-      setTotalPages(res.totalPages || 1);
+      if (isDefaultView) {
+        const list = await fetchTournaments({ force: false });
+        setTournaments(list || []);
+        setTotalPages(1);
+      } else {
+        const res = await eventService.getPublicEvents({
+          page: targetPage - 1,
+          size: 9,
+          ...(selectedSport !== 'All Sports' ? { sport: selectedSport } : {}),
+          ...(selectedCity !== 'All Bangladesh' ? { city: selectedCity } : {}),
+          ...(searchQuery.trim() ? { q: searchQuery.trim() } : {}),
+        });
+        setTournaments(res.data || []);
+        setTotalPages(res.totalPages || 1);
+      }
     } catch {
       toastService.error('Failed to load tournaments.');
     } finally {
@@ -140,7 +160,7 @@ export const TournamentsPage = () => {
             <span>Tournaments &amp; Leagues Across Bangladesh</span>
           </h1>
           <p className="font-body text-body-md text-light-muted dark:text-dark-muted mt-1">
-            Apply with your squad via teammate Safety IDs, show interest, or grab spectator tickets.
+            Apply with your squad via teammate User IDs, show interest, or grab spectator tickets.
           </p>
         </div>
       </header>
@@ -196,6 +216,9 @@ export const TournamentsPage = () => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filtered.map((t) => {
+            const st = String(t.status || '').toUpperCase();
+            const isFinished =
+              st === 'COMPLETED' || st === 'FINISHED' || st === 'ENDED' || st === 'CANCELLED';
             const seatsBadge =
               t.spectatorMode === 'NONE'
                 ? 'Players Only'
@@ -215,9 +238,16 @@ export const TournamentsPage = () => {
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-4xl">🏆</div>
                     )}
-                    <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-dark-background/85 text-primary font-label text-xs font-bold">
-                      {t.sport}
-                    </span>
+                    <div className="absolute top-3 left-3 flex items-center gap-1.5">
+                      <span className="px-2.5 py-0.5 rounded-full bg-dark-background/85 text-primary font-label text-xs font-bold">
+                        {t.sport}
+                      </span>
+                      {isFinished && (
+                        <span className="px-2.5 py-0.5 rounded-full bg-success text-on-success font-label text-xs font-bold">
+                          {t.status === 'CANCELLED' ? 'Cancelled' : 'Finished'}
+                        </span>
+                      )}
+                    </div>
                     {Array.isArray(t.bannerImages) && t.bannerImages.length > 1 && (
                       <span className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded bg-dark-background/80 text-white font-mono text-[10px] font-semibold">
                         1/{t.bannerImages.length} photos
@@ -239,6 +269,18 @@ export const TournamentsPage = () => {
                   </div>
 
                   <div className="p-5 flex flex-col gap-2.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {t.genderRestriction && t.genderRestriction !== 'ALL' && (
+                        <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary font-label text-[11px] font-semibold">
+                          {formatMatchGenderLabel(t.genderRestriction)}
+                        </span>
+                      )}
+                      {(t.minAge > 0 || (t.maxAge && t.maxAge < 99)) && (
+                        <span className="px-2 py-0.5 rounded-full bg-primary/15 text-primary font-label text-[11px] font-semibold tabular-nums">
+                          {formatMatchAgeLabel(t.minAge, t.maxAge)}
+                        </span>
+                      )}
+                    </div>
                     <h2 className="font-headline text-title-md font-bold line-clamp-1">
                       {t.title}
                     </h2>
@@ -263,22 +305,28 @@ export const TournamentsPage = () => {
                       </div>
                     )}
 
-                    <div className="text-[11px] font-label font-semibold text-secondary">
-                      <FontAwesomeIcon icon={faTicket} className="mr-1.5" />
-                      <span>{seatsBadge}</span>
-                    </div>
+                    {!isFinished && (
+                      <div className="text-[11px] font-label font-semibold text-secondary">
+                        <FontAwesomeIcon icon={faTicket} className="mr-1.5" />
+                        <span>{seatsBadge}</span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
                 <div className="p-4 pt-0 flex items-center gap-2">
                   <Link
-                    to={ROUTES.EVENT_DETAILS.replace(':eventId', t.id)}
+                    to={
+                      isFinished
+                        ? `${ROUTES.EVENT_DETAILS.replace(':eventId', t.id)}#results`
+                        : ROUTES.EVENT_DETAILS.replace(':eventId', t.id)
+                    }
                     className="flex-1 py-2 rounded-md bg-primary text-on-primary text-center font-label text-xs font-semibold hover:opacity-90 flex items-center justify-center gap-1.5"
                   >
-                    <span>View &amp; Apply</span>
+                    <span>{isFinished ? 'View Results' : 'View & Apply'}</span>
                     <FontAwesomeIcon icon={faArrowRight} className="text-[10px]" />
                   </Link>
-                  {t.spectatorMode !== 'NONE' && (
+                  {!isFinished && t.spectatorMode !== 'NONE' && (
                     <Link
                       to={ROUTES.TICKET_BOOKING.replace(':eventId', t.id)}
                       className="px-3 py-2 rounded-md border border-light-border dark:border-dark-border hover:border-primary font-label text-xs font-semibold"

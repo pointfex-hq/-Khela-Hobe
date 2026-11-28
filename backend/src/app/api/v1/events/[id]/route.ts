@@ -1,11 +1,13 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { TournamentStatus } from '@prisma/client';
+import { MatchGenderRestriction, TournamentStatus } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { fail, handleRouteError, ok, toEpoch } from '@/lib/http';
 import { verifySession } from '@/lib/auth';
 import { toTournamentDto } from '@/lib/mappers';
 import { invalidateTournamentsCache } from '@/lib/cache';
+import { checkMatchEligibility, getViewerEligibilityProfile } from '@/lib/eligibility';
+import { buildApplicantDetailsMap } from '@/lib/matchPasses';
 
 const updateTournamentSchema = z.object({
   title: z.string().trim().min(3).max(160).optional(),
@@ -34,6 +36,9 @@ const updateTournamentSchema = z.object({
   entryFee: z.number().min(0).max(200000).optional(),
   paymentMode: z.enum(['OPEN_FREE', 'ONLINE_REQUIRED', 'OPTIONAL_VENUE']).optional(),
   requireTeamApproval: z.boolean().optional(),
+  genderRestriction: z.enum(['ALL', 'BOYS_ONLY', 'GIRLS_ONLY']).optional(),
+  minAge: z.number().int().min(0).max(99).optional(),
+  maxAge: z.number().int().min(5).max(99).optional(),
   spectatorMode: z.enum(['NONE', 'OPEN_FREE', 'LIMITED_TICKETS']).optional(),
   spectatorCapacity: z.number().int().min(0).max(50000).optional(),
   ticketPrice: z.number().min(0).max(50000).optional(),
@@ -41,7 +46,7 @@ const updateTournamentSchema = z.object({
   coverImageUrl: z.string().trim().max(1000).optional().nullable(),
   image: z.string().trim().max(1000).optional().nullable(),
   bannerImages: z.array(z.string().trim().max(1000)).max(4).optional(),
-  status: z.enum(['COMPLETED', 'CANCELLED', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED']).optional(),
+  status: z.enum(['COMPLETED', 'CANCELLED', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'ARCHIVED']).optional(),
 });
 
 export async function GET(
@@ -79,8 +84,34 @@ export async function GET(
       return fail('RESOURCE_NOT_FOUND', 'Tournament not found', 404);
     }
 
+    const isOrganizerOrAdmin = Boolean(
+      session &&
+        (tournament.organizerId === session.userId || session.roles.includes('ADMIN'))
+    );
+    if (tournament.status === TournamentStatus.ARCHIVED && !isOrganizerOrAdmin) {
+      return fail('RESOURCE_NOT_FOUND', 'This tournament has been archived and is no longer public.', 404);
+    }
+
+    const viewer = await getViewerEligibilityProfile(session);
+    const allMemberIds: string[] = [];
+    for (const r of tournament.registrations) {
+      if (r.userId) allMemberIds.push(r.userId);
+      if (Array.isArray(r.membersJson)) {
+        for (const m of r.membersJson as Array<{ userId?: string }>) {
+          if (m?.userId) allMemberIds.push(m.userId);
+        }
+      }
+    }
+    const detailsMap = await buildApplicantDetailsMap(allMemberIds);
+
     const dto = {
       ...toTournamentDto(tournament, session?.userId),
+      viewerEligibility: checkMatchEligibility(viewer, {
+        organizerId: tournament.organizerId,
+        genderRestriction: tournament.genderRestriction,
+        minAge: tournament.minAge,
+        maxAge: tournament.maxAge,
+      }),
       participants: tournament.registrations
         .filter((r) => r.status !== 'PENDING_PAYMENT')
         .map((r) => ({
@@ -91,7 +122,18 @@ export async function GET(
           captain: r.captainName,
           phone: r.contactPhone,
           email: r.contactEmail,
-          membersJson: Array.isArray(r.membersJson) ? r.membersJson : [],
+          membersJson: Array.isArray(r.membersJson)
+            ? (r.membersJson as Array<Record<string, unknown>>).map((m) => {
+                const det = typeof m?.userId === 'string' ? detailsMap.get(m.userId) : undefined;
+                return {
+                  ...m,
+                  age: det?.age ?? m.age ?? null,
+                  gender: det?.gender ?? m.gender ?? null,
+                  skillLevel: det?.skillLevel ?? m.skillLevel ?? null,
+                  stats: det?.stats ?? null,
+                };
+              })
+            : [],
           members: Array.isArray(r.membersJson) && r.membersJson.length > 0
             ? r.membersJson.length
             : tournament.teamSize,
@@ -146,6 +188,12 @@ export async function PATCH(
       nextStatus = TournamentStatus.PENDING_APPROVAL;
     }
 
+    const nextMinAge = parsed.minAge ?? existing.minAge;
+    const nextMaxAge = parsed.maxAge ?? existing.maxAge;
+    if (nextMinAge > nextMaxAge) {
+      return fail('BAD_REQUEST', 'Minimum age cannot exceed maximum age', 400);
+    }
+
     const updated = await prisma.tournament.update({
       where: { id },
       data: {
@@ -172,6 +220,11 @@ export async function PATCH(
         ...(parsed.entryFee !== undefined ? { entryFee: parsed.entryFee } : {}),
         ...(parsed.paymentMode !== undefined ? { paymentMode: parsed.paymentMode } : {}),
         ...(parsed.requireTeamApproval !== undefined ? { requireTeamApproval: parsed.requireTeamApproval } : {}),
+        ...(parsed.genderRestriction !== undefined
+          ? { genderRestriction: parsed.genderRestriction as MatchGenderRestriction }
+          : {}),
+        ...(parsed.minAge !== undefined ? { minAge: parsed.minAge } : {}),
+        ...(parsed.maxAge !== undefined ? { maxAge: parsed.maxAge } : {}),
         ...(parsed.spectatorMode !== undefined ? { spectatorMode: parsed.spectatorMode } : {}),
         ...(parsed.spectatorCapacity !== undefined ? { spectatorCapacity: parsed.spectatorCapacity } : {}),
         ...(parsed.ticketPrice !== undefined ? { ticketPrice: parsed.ticketPrice } : {}),

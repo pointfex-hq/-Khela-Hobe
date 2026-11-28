@@ -1,6 +1,17 @@
-# Khela Hobe (খেলা হবে) — Frontend Architecture
+# Khela Hobe (খেলা হবে) — Full-Stack Sports Match & Tournament Platform
 
-A modern, high-energy community sports discovery and match organization platform for Bangladesh, built with **React.js + Vite** and **Tailwind CSS**.
+A modern, high-energy community sports discovery, match organization, tournament ticketing, and guardian oversight platform for Bangladesh, built with **React.js + Vite**, **Tailwind CSS**, **Zustand**, and a **Next.js + Prisma + PostgreSQL + Redis Cloud** REST backend.
+
+> **Live Frontend URL:** [https://khela-hobe-314p.vercel.app](https://khela-hobe-314p.vercel.app)
+
+---
+
+## Live Deployment & QA Artifacts
+
+- **Production Frontend (Vercel):** [https://khela-hobe-314p.vercel.app](https://khela-hobe-314p.vercel.app)
+- **QA Suite (Google Sheets Importable Workbook):** [docs/Khela_Hobe_QA_Suite.xlsx](docs/Khela_Hobe_QA_Suite.xlsx)
+- **Test Cases CSV:** [docs/khela-hobe-test-cases.csv](docs/khela-hobe-test-cases.csv)
+- **Bug Report & Solved Bugs CSV:** [docs/khela-hobe-bug-report.csv](docs/khela-hobe-bug-report.csv)
 
 ---
 
@@ -8,14 +19,15 @@ A modern, high-energy community sports discovery and match organization platform
 
 - **Framework:** React 18 with Vite
 - **Language:** JavaScript (ES6+), clean modular architecture
-- **Styling:** Tailwind CSS (v3) configured with the custom Khela Hobe design tokens
+- **Backend API:** Next.js 16 App Router (`/api/v1/*`), Prisma ORM (PostgreSQL / Supabase), Redis Cloud cache, Edge DDoS IP blocker
+- **Styling:** Tailwind CSS (v3) configured with Khela Hobe light & dark design tokens
 - **Routing:** React Router DOM (v6) with public, auth, and role-based protected workspaces
-- **API Communication:** Axios with centralized client, JWT Bearer interceptor, and automatic error handling
-- **State Management:** React Context API (`ThemeContext`, `AuthContext`, `NotificationContext`)
+- **API Communication:** Axios with centralized client, JWT Bearer interceptor, and automatic refresh-token retry
+- **State Management:** Zustand (`useAppStore` with TTL + `localStorage` persistence) and React Context API (`ThemeContext`, `AuthContext`, `NotificationContext`)
 - **Form Handling:** React Hook Form
-- **Notifications:** React Hot Toast styled with dark turf aesthetics
+- **Notifications:** React Hot Toast styled with athletic dark & light aesthetics
 - **Icons:** Font Awesome React Icons (`@fortawesome/react-fontawesome`)
-- **Data Analytics:** Recharts for organizer dashboard attendance analytics
+- **Data Analytics:** Recharts for player, organizer, and admin dashboard analytics
 
 ---
 

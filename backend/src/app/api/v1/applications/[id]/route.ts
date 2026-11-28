@@ -3,6 +3,7 @@ import { ApplicationStatus } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { fail, handleRouteError, ok } from '@/lib/http';
 import { verifySession } from '@/lib/auth';
+import { invalidateMatchesCache } from '@/lib/cache';
 
 export async function DELETE(
   request: NextRequest,
@@ -29,6 +30,7 @@ export async function DELETE(
       data: { status: ApplicationStatus.WITHDRAWN },
     });
 
+    await invalidateMatchesCache(app.matchId);
     return ok({ withdrawn: true });
   } catch (error) {
     return handleRouteError(error);

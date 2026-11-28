@@ -18,16 +18,19 @@ export async function GET(request: NextRequest) {
 
     const player = await resolveSafetyId(safetyId);
     if (!player) {
-      return fail('RESOURCE_NOT_FOUND', `No player found with Safety ID "${safetyId}"`, 404);
+      return fail('RESOURCE_NOT_FOUND', `No player found with User ID "${safetyId}"`, 404);
     }
 
     return ok({
       id: player.id,
       fullName: player.fullName,
       safetyId: player.safetyId,
+      userIdCode: player.safetyId,
       profileImageUrl: player.profileImageUrl,
       city: player.city,
       area: player.area,
+      gender: player.gender,
+      age: player.age,
     });
   } catch (error) {
     return handleRouteError(error);

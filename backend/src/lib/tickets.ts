@@ -1,5 +1,6 @@
 import { randomBytes } from 'crypto';
 import prisma from '@/lib/prisma';
+import { normalizeGender, resolveProfileAge } from '@/lib/eligibility';
 
 export function generateTicketCode(): string {
   return `KH-TKT-${randomBytes(3).toString('hex').toUpperCase()}`;
@@ -21,6 +22,8 @@ export interface ResolvedSafetyPlayer {
   profileImageUrl: string | null;
   city: string | null;
   area: string | null;
+  gender: string | null;
+  age: number | null;
   safetyId: string;
 }
 
@@ -52,6 +55,8 @@ export async function resolveSafetyId(rawSafetyId: string): Promise<ResolvedSafe
   if (sp?.playerProfile?.user) {
     return {
       ...sp.playerProfile.user,
+      gender: normalizeGender(sp.playerProfile.gender),
+      age: resolveProfileAge(sp.playerProfile),
       safetyId: sp.safetyId,
     };
   }
@@ -102,6 +107,8 @@ export async function resolveSafetyId(rawSafetyId: string): Promise<ResolvedSafe
         profileImageUrl: matchedUser.profileImageUrl,
         city: matchedUser.city,
         area: matchedUser.area,
+        gender: normalizeGender(matchedUser.playerProfile?.gender),
+        age: resolveProfileAge(matchedUser.playerProfile),
         safetyId: normalized,
       };
     }

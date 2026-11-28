@@ -48,14 +48,43 @@ function getRedisClient(): Redis | null {
 
 async function ensureConnected(client: Redis): Promise<boolean> {
   if (client.status === 'ready') return true;
-  if (client.status === 'connecting' || client.status === 'connect') return false;
   try {
+    if (client.status === 'connecting' || client.status === 'connect') {
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => {
+          cleanup();
+          reject(new Error('Redis connect timeout'));
+        }, 1500);
+        const onReady = () => {
+          cleanup();
+          resolve();
+        };
+        const onError = (err: Error) => {
+          cleanup();
+          reject(err);
+        };
+        const cleanup = () => {
+          clearTimeout(timer);
+          client.off('ready', onReady);
+          client.off('error', onError);
+        };
+        client.once('ready', onReady);
+        client.once('error', onError);
+      });
+      return (client.status as string) === 'ready';
+    }
     await client.connect();
     return (client.status as string) === 'ready';
   } catch {
     globalForCache.__khRedisUnavailableUntil = Date.now() + 30_000;
     return false;
   }
+}
+
+export async function getRedisClientConnected(): Promise<Redis | null> {
+  const client = getRedisClient();
+  if (!client) return null;
+  return (await ensureConnected(client)) ? client : null;
 }
 
 export async function cacheGet<T>(key: string): Promise<T | null> {

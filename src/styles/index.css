@@ -295,3 +295,40 @@
     padding-bottom: max(0.375rem, env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* Light-mode accessible contrast overrides for neon dark-mode accents */
+html:not(.dark) .text-primary {
+  color: #156338 !important;
+}
+
+html:not(.dark) .hover\:text-primary:hover {
+  color: #156338 !important;
+}
+
+html:not(.dark) .border-primary {
+  border-color: #1e7e48 !important;
+}
+
+html:not(.dark) .text-warning {
+  color: #9a5800 !important;
+}
+
+html:not(.dark) .text-success {
+  color: #116a3f !important;
+}
+
+html:not(.dark) .text-accent {
+  color: #b45309 !important;
+}
+
+html:not(.dark) .text-error {
+  color: #c62828 !important;
+}
+
+/* Preserve bright lime accent when explicitly placed over dark photography/overlays */
+html:not(.dark) .bg-dark-background .text-primary,
+html:not(.dark) .bg-dark-surface .text-primary,
+html:not(.dark) [class*="bg-dark-background/"] .text-primary,
+html:not(.dark) [class*="bg-black"] .text-primary {
+  color: #b9f34a !important;
+}

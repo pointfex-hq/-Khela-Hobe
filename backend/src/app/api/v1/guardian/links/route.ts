@@ -8,7 +8,7 @@ import { sendPreferenceAwareEmail } from '@/lib/emailDispatcher';
 import { guardianLinkRequestEmailTemplate } from '@/lib/emailTemplates';
 
 const createLinkSchema = z.object({
-  childSafetyId: z.string().trim().min(3, 'Safety ID is required').max(40),
+  childSafetyId: z.string().trim().min(3, 'User ID is required').max(40),
   relationship: z.string().trim().min(1).max(50).optional(),
 });
 
@@ -77,8 +77,8 @@ export async function POST(request: NextRequest) {
     }
 
     if (!safetyProfile || !safetyProfile.playerProfile?.user) {
-      return fail('RESOURCE_NOT_FOUND', 'No player found with that Safety ID', 404, [
-        { field: 'childSafetyId', message: 'Invalid or unknown Safety ID' },
+      return fail('RESOURCE_NOT_FOUND', 'No player found with that User ID', 404, [
+        { field: 'childSafetyId', message: 'Invalid or unknown User ID' },
       ]);
     }
 
@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
     const mySafetyId = (myProfile?.safetyProfile?.safetyId || myFallbackSafetyId).toUpperCase();
 
     if (childUser.id === session.userId || normalizedSafetyId === mySafetyId) {
-      return fail('BAD_REQUEST', 'You cannot enter your own Safety ID to link to your own account.', 400);
+      return fail('BAD_REQUEST', 'You cannot enter your own User ID to link to your own account.', 400);
     }
 
     const existing = await prisma.guardianLinkRequest.findFirst({
@@ -163,7 +163,7 @@ export async function POST(request: NextRequest) {
           userId: childUser.id,
           type: NotificationType.GUARDIAN_LINK_REQUEST,
           title: 'Guardian Link Request',
-          message: 'A guardian initiated a Safety ID link request with your account.',
+          message: 'A guardian initiated a User ID link request with your account.',
           link: '/player/profile',
         },
       });
