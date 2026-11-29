@@ -15,6 +15,31 @@ export const MATCH_GENDER_OPTIONS = [
   { value: 'GIRLS_ONLY', label: 'Girls Only' },
 ];
 
+export function computeAgeFromDateOfBirth(dateOfBirth) {
+  if (!dateOfBirth) return null;
+  const parsed = typeof dateOfBirth === 'number'
+    ? new Date(dateOfBirth)
+    : new Date(String(dateOfBirth));
+  if (Number.isNaN(parsed.getTime())) return null;
+  const now = new Date();
+  let years = now.getFullYear() - parsed.getFullYear();
+  const monthDiff = now.getMonth() - parsed.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < parsed.getDate())) {
+    years -= 1;
+  }
+  return years >= 5 && years <= 100 ? years : null;
+}
+
+export function needsProfileZoneCompletion(user) {
+  if (!user) return false;
+  const missingArea = !user.area || !String(user.area).trim();
+  const missingCity = !user.city || !String(user.city).trim();
+  const missingGender = !normalizeProfileGender(user.gender);
+  const missingDobOrAge =
+    !user.dateOfBirth && (typeof user.age !== 'number' || user.age <= 0);
+  return missingArea || missingCity || missingGender || missingDobOrAge;
+}
+
 export function normalizeProfileGender(raw) {
   if (!raw) return '';
   const v = String(raw).trim().toUpperCase();

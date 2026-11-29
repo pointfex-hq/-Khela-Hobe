@@ -8,15 +8,19 @@ export const analyticsService = {
       return { success: true, data: unwrapEnvelope(response) };
     } catch {
       return {
-        success: true,
+        success: false,
         data: {
           attendanceTrend: [],
           sportBreakdown: [],
-          monthlyOverview: [],
           kpis: {},
         },
       };
     }
+  },
+
+  getPlayerAnalytics: async () => {
+    const response = await apiClient.get('/analytics/player');
+    return { success: true, data: unwrapEnvelope(response) };
   },
 };
 

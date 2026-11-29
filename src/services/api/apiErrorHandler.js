@@ -52,6 +52,9 @@ export function parseBackendError(error) {
         case 409:
           message = 'Resource conflict: This match slot or entry already exists.';
           break;
+        case 413:
+          message = 'Uploaded file is too large. Please upload an image smaller than 5 MB.';
+          break;
         case 422:
           message = 'Validation error: Please review highlighted form fields.';
           break;
@@ -64,6 +67,9 @@ export function parseBackendError(error) {
           break;
       }
     }
+  } else if (error?.code === 'ECONNABORTED' || String(error?.message || '').toLowerCase().includes('timeout')) {
+    statusCode = 408;
+    message = 'Request timed out. If uploading an image, please try a smaller file (below 5 MB).';
   } else if (error?.request) {
     statusCode = 0;
     message = 'Unable to connect to Khela Hobe servers. Please check your internet connection.';

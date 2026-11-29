@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
       paginate ? prisma.matchApplication.count({ where }) : Promise.resolve(0),
     ]);
 
-    const dtos = applications.map(toApplicationDto);
+    const dtos = applications.map((a) => toApplicationDto(a));
     return ok(paginate ? toPageResponse(dtos, page, size, total) : dtos);
   } catch (error) {
     return handleRouteError(error);

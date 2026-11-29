@@ -75,8 +75,8 @@ export const OrganizerProfilePage = () => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 2 * 1024 * 1024) {
-      toastService.error('Image exceeds 2 MB limit.');
+    if (file.size > 10 * 1024 * 1024) {
+      toastService.error('Image exceeds 10 MB limit. Please select a smaller photo.');
       return;
     }
 
@@ -355,7 +355,7 @@ export const OrganizerProfilePage = () => {
                 <span>{uploadingImage ? 'Uploading...' : 'Change Photo'}</span>
               </button>
               <p className="font-body text-xs text-light-muted dark:text-dark-muted mt-1">
-                JPG or PNG up to 2 MB.
+                JPG, PNG, or WebP up to 5 MB (auto-compressed).
               </p>
             </div>
           </div>

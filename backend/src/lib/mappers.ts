@@ -112,6 +112,9 @@ export function toTournamentDto(t: {
   entryFee: number;
   paymentMode?: string;
   requireTeamApproval?: boolean;
+  genderRestriction?: string | null;
+  minAge?: number;
+  maxAge?: number;
   spectatorMode?: string;
   spectatorCapacity?: number;
   ticketPrice?: number;
@@ -188,6 +191,9 @@ export function toTournamentDto(t: {
     entryFee: t.entryFee,
     paymentMode: t.paymentMode || 'OPTIONAL_VENUE',
     requireTeamApproval: t.requireTeamApproval ?? true,
+    genderRestriction: t.genderRestriction || 'ALL',
+    minAge: typeof t.minAge === 'number' ? t.minAge : 0,
+    maxAge: typeof t.maxAge === 'number' ? t.maxAge : 99,
     spectatorMode: t.spectatorMode || 'OPEN_FREE',
     spectatorCapacity,
     ticketPrice: t.ticketPrice ?? 0,
@@ -211,88 +217,122 @@ export function toTournamentDto(t: {
   };
 }
 
-export function toMatchDto(m: {
-  id: string;
-  title: string;
-  description: string;
-  latitude: number;
-  longitude: number;
-  locationName: string | null;
-  locationAddress: string | null;
-  city: string;
-  area: string | null;
-  startTime: Date;
-  endTime: Date;
-  capacity: number;
-  status: string;
-  joinMode: string;
-  skillLevel: string | null;
-  feeAmount: number;
-  equipmentFee?: number;
-  allowOnlinePayment?: boolean;
-  coverImageUrl: string | null;
-  rules: string | null;
-  guardianRequired: boolean;
-  genderRestriction?: string | null;
-  minAge?: number;
-  maxAge?: number;
-  createdAt: Date;
-  updatedAt: Date;
-  sport: {
+export function toMatchDto(
+  m: {
     id: string;
-    name: string;
-    slug: string;
-    iconUrl: string | null;
-    description: string | null;
-    playerCountMin: number | null;
-    playerCountMax: number | null;
-    active: boolean;
-  };
-  organizer: {
-    id: string;
-    fullName: string;
-    profileImageUrl: string | null;
-  };
-  venue?: {
-    id: string;
-    name: string;
-    address: string;
-    city: string;
-    area: string | null;
+    title: string;
+    description: string;
     latitude: number;
     longitude: number;
-  } | null;
-  participants?: Array<{
-    id?: string;
-    userId?: string;
+    locationName: string | null;
+    locationAddress: string | null;
+    city: string;
+    area: string | null;
+    startTime: Date;
+    endTime: Date;
+    capacity: number;
     status: string;
-    joinedAt?: Date;
-    user?: { fullName: string; profileImageUrl: string | null };
-  }>;
-  equipmentRequirements?: Array<{
-    id: string;
-    equipmentName: string;
-    requiredQuantity: number;
-    committedQuantity: number;
-    contributions?: Array<{
+    joinMode: string;
+    skillLevel: string | null;
+    feeAmount: number;
+    equipmentFee?: number;
+    allowOnlinePayment?: boolean;
+    coverImageUrl: string | null;
+    rules: string | null;
+    guardianRequired: boolean;
+    genderRestriction?: string | null;
+    minAge?: number;
+    maxAge?: number;
+    createdAt: Date;
+    updatedAt: Date;
+    sport: {
       id: string;
-      userId: string;
-      quantity: number;
-      user?: { id: string; fullName: string; profileImageUrl: string | null } | null;
+      name: string;
+      slug: string;
+      iconUrl: string | null;
+      description: string | null;
+      playerCountMin: number | null;
+      playerCountMax: number | null;
+      active: boolean;
+    };
+    organizer: {
+      id: string;
+      fullName: string;
+      profileImageUrl: string | null;
+    };
+    venue?: {
+      id: string;
+      name: string;
+      address: string;
+      city: string;
+      area: string | null;
+      latitude: number;
+      longitude: number;
+    } | null;
+    participants?: Array<{
+      id?: string;
+      userId?: string;
+      status: string;
+      leftAt?: Date | null;
+      passToken?: string | null;
+      passStatus?: string | null;
+      checkedInAt?: Date | null;
+      joinedAt?: Date;
+      user?: { fullName: string; profileImageUrl: string | null };
     }>;
-  }>;
-}) {
+    applications?: Array<{
+      id?: string;
+      userId: string;
+      status: string;
+    }>;
+    equipmentRequirements?: Array<{
+      id: string;
+      equipmentName: string;
+      requiredQuantity: number;
+      committedQuantity: number;
+      contributions?: Array<{
+        id: string;
+        userId: string;
+        quantity: number;
+        user?: { id: string; fullName: string; profileImageUrl: string | null } | null;
+      }>;
+    }>;
+  },
+  viewerUserId?: string | null
+) {
   const confirmedCount = m.participants
-    ? m.participants.filter((p) => p.status === 'CONFIRMED').length
+    ? m.participants.filter((p) => p.status === 'CONFIRMED' && !p.leftAt).length
     : 0;
   const availableSlots = Math.max(0, m.capacity - confirmedCount);
+  const viewerParticipant =
+    viewerUserId && m.participants
+      ? m.participants.find(
+          (p) =>
+            p.userId === viewerUserId &&
+            !p.leftAt &&
+            (p.status === 'CONFIRMED' || p.status === 'PENDING')
+        )
+      : undefined;
+  const viewerHasJoined = Boolean(viewerParticipant);
+  const viewerApplication =
+    viewerUserId && Array.isArray(m.applications)
+      ? m.applications.find((a) => a.userId === viewerUserId)
+      : undefined;
+  const viewerHasApplied =
+    !viewerHasJoined &&
+    Boolean(viewerApplication && viewerApplication.status === 'PENDING');
+  const viewerJoinState: 'JOINED' | 'APPLIED' | 'NONE' = viewerHasJoined
+    ? 'JOINED'
+    : viewerHasApplied
+      ? 'APPLIED'
+      : 'NONE';
   const mode =
     m.joinMode === 'APPROVAL_REQUIRED' || m.joinMode === 'APPLICATION_REQUIRED'
       ? 'APPLICATION_REQUIRED'
       : 'INSTANT_JOIN';
 
   const mappedParticipants =
-    m.participants && m.participants.some((p) => Boolean(p.userId))
+    m.participants && m.participants.some((p) => Boolean(p.user?.fullName))
       ? m.participants
           .filter((p) => Boolean(p.userId))
           .map((p) => ({
@@ -301,6 +341,10 @@ export function toMatchDto(m: {
             fullName: p.user?.fullName ?? 'Player',
             profileImageUrl: p.user?.profileImageUrl ?? null,
             status: p.status,
+            passToken: p.passToken ?? null,
+            passStatus: p.passStatus ?? 'ACTIVE',
+            checkedIn: Boolean(p.checkedInAt) || p.passStatus === 'USED',
+            checkedInAt: toEpoch(p.checkedInAt ?? null),
             joinedAt: toEpoch(p.joinedAt),
           }))
       : undefined;
@@ -353,6 +397,12 @@ export function toMatchDto(m: {
     capacity: m.capacity,
     confirmedCount,
     availableSlots,
+    viewerHasJoined,
+    viewerHasApplied,
+    viewerJoinState,
+    viewerParticipantStatus: viewerParticipant?.status ?? null,
+    viewerApplicationStatus: viewerApplication?.status ?? null,
+    viewerApplicationId: viewerApplication?.id ?? null,
     ...(mappedParticipants ? { participants: mappedParticipants } : {}),
     equipment: mappedEquipment,
     status: m.status,
@@ -377,6 +427,9 @@ export function toParticipantDto(p: {
   id: string;
   userId: string;
   status: string;
+  passToken?: string | null;
+  passStatus?: string | null;
+  checkedInAt?: Date | null;
   joinedAt: Date;
   user: { fullName: string; profileImageUrl: string | null };
 }) {
@@ -386,23 +439,45 @@ export function toParticipantDto(p: {
     fullName: p.user.fullName,
     profileImageUrl: p.user.profileImageUrl ?? null,
     status: p.status,
+    passToken: p.passToken ?? null,
+    passStatus: p.passStatus ?? 'ACTIVE',
+    checkedIn: Boolean(p.checkedInAt) || p.passStatus === 'USED',
+    checkedInAt: toEpoch(p.checkedInAt ?? null),
     joinedAt: toEpoch(p.joinedAt),
   };
 }
 
-export function toApplicationDto(a: {
-  id: string;
-  matchId: string;
-  userId: string;
-  message: string | null;
-  status: string;
-  reviewNote: string | null;
-  rejectionReason: string | null;
-  createdAt: Date;
-  reviewedAt: Date | null;
-  match: { title: string };
-  user: { fullName: string; profileImageUrl: string | null };
-}) {
+export function toApplicationDto(
+  a: {
+    id: string;
+    matchId: string;
+    userId: string;
+    message: string | null;
+    status: string;
+    reviewNote: string | null;
+    rejectionReason: string | null;
+    createdAt: Date;
+    reviewedAt: Date | null;
+    match: { title: string };
+    user: { fullName: string; profileImageUrl: string | null };
+  },
+  applicantDetails?: {
+    age?: number | null;
+    gender?: string | null;
+    city?: string | null;
+    area?: string | null;
+    skillLevel?: string | null;
+    bio?: string | null;
+    safetyId?: string | null;
+    stats?: {
+      matchesPlayed: number;
+      noShowCount: number;
+      showUpRate: number;
+      ratingAvg: number | null;
+      ratingCount: number;
+    };
+  } | null
+) {
   return {
     id: a.id,
     matchId: a.matchId,
@@ -410,6 +485,14 @@ export function toApplicationDto(a: {
     applicantId: a.userId,
     applicantName: a.user.fullName,
     applicantProfileImageUrl: a.user.profileImageUrl ?? null,
+    applicantAge: applicantDetails?.age ?? null,
+    applicantGender: applicantDetails?.gender ?? null,
+    applicantCity: applicantDetails?.city ?? null,
+    applicantArea: applicantDetails?.area ?? null,
+    applicantSkillLevel: applicantDetails?.skillLevel ?? null,
+    applicantBio: applicantDetails?.bio ?? null,
+    applicantSafetyId: applicantDetails?.safetyId ?? null,
+    applicantStats: applicantDetails?.stats ?? null,
     message: a.message ?? null,
     status: a.status,
     reviewNote: a.reviewNote ?? a.rejectionReason ?? null,

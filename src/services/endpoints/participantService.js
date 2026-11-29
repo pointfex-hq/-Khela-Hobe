@@ -18,14 +18,15 @@ export const participantService = {
     return { success: true, message: 'Participant removed from match roster.' };
   },
 
-  checkInParticipant: async (matchId, participantId) => {
+  checkInParticipant: async (matchId, participantId, code = undefined) => {
     const response = await apiClient.post(
-      `/matches/${matchId}/participants/${participantId}/check-in`
+      `/matches/${matchId}/participants/${participantId}/check-in`,
+      code ? { code: String(code).trim() } : {}
     );
     return {
       success: true,
       data: normalizeParticipant(unwrapEnvelope(response)),
-      message: 'Participant marked as checked-in.',
+      message: 'Participant pass verified and marked as checked-in.',
     };
   },
 

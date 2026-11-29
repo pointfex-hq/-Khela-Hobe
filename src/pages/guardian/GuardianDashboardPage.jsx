@@ -91,7 +91,7 @@ export const GuardianDashboardPage = () => {
             icon={faPlus}
             onClick={() => navigate(ROUTES.GUARDIAN_CHILDREN)}
           >
-            Link Child via Safety ID
+            Link Child via User ID
           </Button>
         </div>
       </div>
@@ -103,7 +103,7 @@ export const GuardianDashboardPage = () => {
         </span>
         <p className="font-body text-sm text-light-muted dark:text-dark-muted">
           {privacyNotice ||
-            'Only verified guardian relationships can view linked child activity. A Safety ID initiates linking and is never an authorization credential on its own.'}
+            'Only verified guardian relationships can view linked child activity. A User ID initiates linking and is never an authorization credential on its own.'}
         </p>
       </div>
 
@@ -245,7 +245,7 @@ export const GuardianDashboardPage = () => {
                     className="mt-3"
                     onClick={() => navigate(ROUTES.GUARDIAN_CHILDREN)}
                   >
-                    Link Child via Safety ID
+                    Link Child via User ID
                   </Button>
                 </div>
               )}
@@ -259,7 +259,7 @@ export const GuardianDashboardPage = () => {
                 Link Another Child Account
               </p>
               <p className="font-body text-xs text-light-muted dark:text-dark-muted">
-                Safety ID initiates request only—requires child approval and verification.
+                User ID initiates request only—requires child approval and verification.
               </p>
             </div>
             <Button

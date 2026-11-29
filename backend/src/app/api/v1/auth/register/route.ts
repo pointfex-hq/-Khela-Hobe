@@ -16,11 +16,13 @@ import { issueOtpCode } from '@/lib/otp';
 import { sendEmail } from '@/lib/mailer';
 import { otpVerificationEmailTemplate } from '@/lib/emailTemplates';
 import { recordAuditLog } from '@/lib/audit';
+import { computeAgeFromDob } from '@/lib/eligibility';
 
 const registerSchema = z.object({
   fullName: z.string().trim().min(2, 'Full name must be at least 2 characters').max(120),
   email: z.string().trim().email('Valid email is required'),
   phoneNumber: z.string().trim().max(30).optional(),
+  dateOfBirth: z.string().trim().optional().nullable(),
   password: z.string().min(8, 'Password must be at least 8 characters').max(128),
   role: z.enum(['PLAYER', 'ORGANIZER']).optional(),
 });
@@ -50,6 +52,10 @@ export async function POST(request: NextRequest) {
         ? OrganizerApprovalStatus.PENDING
         : OrganizerApprovalStatus.NONE;
 
+    const dob = parsed.dateOfBirth ? new Date(parsed.dateOfBirth) : undefined;
+    const validDob = dob && !Number.isNaN(dob.getTime()) ? dob : undefined;
+    const computedAge = validDob ? computeAgeFromDob(validDob) : undefined;
+
     const user = await prisma.$transaction(async (tx) => {
       const created = await tx.user.create({
         data: {
@@ -76,6 +82,8 @@ export async function POST(request: NextRequest) {
           displayName: parsed.fullName,
           city: 'Dhaka',
           skillLevel: 'INTERMEDIATE',
+          ...(validDob ? { dateOfBirth: validDob } : {}),
+          ...(computedAge !== undefined ? { age: computedAge } : {}),
         },
       });
 

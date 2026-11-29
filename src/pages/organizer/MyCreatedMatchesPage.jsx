@@ -32,13 +32,16 @@ export const MyCreatedMatchesPage = () => {
   const [totalPages, setTotalPages] = useState(1);
   const [counts, setCounts] = useState({
     all: 0,
+    draft: 0,
     open: 0,
     full: 0,
     inProgress: 0,
     completed: 0,
     cancelled: 0,
+    archived: 0,
   });
   const [loading, setLoading] = useState(true);
+  const [busyMatchId, setBusyMatchId] = useState(null);
 
   // Cancellation state
   const [cancelTargetMatch, setCancelTargetMatch] = useState(null);
@@ -108,13 +111,43 @@ export const MyCreatedMatchesPage = () => {
     }
   };
 
+  const handlePublishDraft = async (match) => {
+    setBusyMatchId(match.id);
+    try {
+      const res = await matchService.publishMatch(match.id);
+      toastService.success(res.message);
+      await loadMatches(page);
+    } catch (err) {
+      toastService.error(err?.message || 'Failed to publish draft match.');
+    } finally {
+      setBusyMatchId(null);
+    }
+  };
+
+  const handleArchiveToggle = async (match, archive) => {
+    setBusyMatchId(match.id);
+    try {
+      const res = archive
+        ? await matchService.archiveMatch(match.id)
+        : await matchService.unarchiveMatch(match.id, 'OPEN');
+      toastService.success(res.message);
+      await loadMatches(page);
+    } catch (err) {
+      toastService.error(err?.message || 'Failed to update archive status.');
+    } finally {
+      setBusyMatchId(null);
+    }
+  };
+
   const tabs = [
     { key: 'all', label: 'All', count: counts.all },
+    { key: 'draft', label: 'Drafts', count: counts.draft },
     { key: 'open', label: 'Open', count: counts.open },
     { key: 'full', label: 'Full', count: counts.full },
     { key: 'in-progress', label: 'In Progress', count: counts.inProgress },
     { key: 'completed', label: 'Completed', count: counts.completed },
     { key: 'cancelled', label: 'Cancelled / Expired', count: counts.cancelled },
+    { key: 'archived', label: 'Archived', count: counts.archived },
   ];
 
   return (
@@ -199,11 +232,13 @@ export const MyCreatedMatchesPage = () => {
         <div className="flex flex-col gap-4">
           {filteredMatches.map((match) => {
             const state = match.state || (match.filledSlots >= match.totalSlots ? 'full' : 'open');
+            const isDraft = state === 'draft' || match.status === 'DRAFT';
+            const isArchived = state === 'archived' || match.status === 'ARCHIVED';
             const isCancelled = state === 'cancelled' || match.status === 'CANCELLED';
             const isFull = state === 'full';
             const isInProgress = state === 'in-progress';
             const isCompleted = state === 'completed';
-            const isOpen = state === 'open' && !isCancelled;
+            const isOpen = state === 'open' && !isCancelled && !isDraft && !isArchived;
             const remaining = Math.max(0, match.totalSlots - match.filledSlots);
             const isApprovalRequired = match.joinMode === 'approval';
 
@@ -216,6 +251,16 @@ export const MyCreatedMatchesPage = () => {
                 <div className="flex flex-col gap-1.5 min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2.5">
                     {/* Status Badge */}
+                    {isDraft && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-warning/20 text-warning border border-warning/40 font-label text-label-sm shrink-0 font-semibold">
+                        Draft
+                      </span>
+                    )}
+                    {isArchived && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-light-surface-elevated dark:bg-dark-surface-elevated border border-light-border dark:border-dark-border text-light-muted dark:text-dark-muted font-label text-label-sm shrink-0 font-semibold">
+                        Archived (Hidden)
+                      </span>
+                    )}
                     {isOpen && (
                       <span className="px-2.5 py-0.5 rounded-full bg-success text-on-success font-label text-label-sm shrink-0">
                         Open
@@ -342,8 +387,41 @@ export const MyCreatedMatchesPage = () => {
                     </Link>
                   )}
 
+                  {/* Publish Draft */}
+                  {isDraft && (
+                    <button
+                      type="button"
+                      disabled={busyMatchId === match.id}
+                      onClick={() => handlePublishDraft(match)}
+                      className="shrink-0 px-3.5 py-2 rounded-md bg-success text-on-success font-label text-label-md font-semibold hover:opacity-90 transition-opacity disabled:opacity-50"
+                    >
+                      {busyMatchId === match.id ? 'Publishing...' : 'Publish Live'}
+                    </button>
+                  )}
+
+                  {/* Archive / Unarchive */}
+                  {isArchived ? (
+                    <button
+                      type="button"
+                      disabled={busyMatchId === match.id}
+                      onClick={() => handleArchiveToggle(match, false)}
+                      className="shrink-0 px-3.5 py-2 rounded-md bg-secondary text-on-secondary font-label text-label-md font-semibold hover:opacity-90 transition-opacity disabled:opacity-50"
+                    >
+                      {busyMatchId === match.id ? 'Restoring...' : 'Restore'}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={busyMatchId === match.id}
+                      onClick={() => handleArchiveToggle(match, true)}
+                      className="shrink-0 px-3 py-2 rounded-md border border-light-border dark:border-dark-border text-light-muted dark:text-dark-muted hover:border-warning hover:text-warning font-label text-label-md transition-colors disabled:opacity-50"
+                    >
+                      Archive
+                    </button>
+                  )}
+
                   {/* Cancel Button with Confirmation Dialog */}
-                  {!isCancelled && !isCompleted && (
+                  {!isCancelled && !isCompleted && !isArchived && (
                     <button
                       type="button"
                       onClick={() => setCancelTargetMatch(match)}

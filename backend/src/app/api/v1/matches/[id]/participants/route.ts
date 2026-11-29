@@ -39,7 +39,14 @@ export async function GET(
         leftAt: null,
       },
       orderBy: { joinedAt: 'asc' },
-      include: {
+      select: {
+        id: true,
+        userId: true,
+        status: true,
+        passToken: true,
+        passStatus: true,
+        checkedInAt: true,
+        joinedAt: true,
         user: {
           select: {
             fullName: true,
@@ -51,6 +58,7 @@ export async function GET(
                   city: true,
                   area: true,
                   primarySkillLevel: true,
+                  playerProfile: { select: { hidePhoneUntilAccepted: true } },
                 }
               : {}),
           },
@@ -124,12 +132,16 @@ export async function GET(
         city?: string | null;
         area?: string | null;
         primarySkillLevel?: string | null;
+        playerProfile?: { hidePhoneUntilAccepted?: boolean } | null;
       };
+      const hidePhone =
+        userExtra.playerProfile?.hidePhoneUntilAccepted !== false &&
+        p.status !== ParticipantStatus.CONFIRMED;
 
       return {
         ...base,
         email: userExtra.email ?? null,
-        phoneNumber: userExtra.phoneNumber ?? null,
+        phoneNumber: hidePhone ? null : userExtra.phoneNumber ?? null,
         city: userExtra.city ?? null,
         area: userExtra.area ?? null,
         skillLevel: userExtra.primarySkillLevel ?? null,

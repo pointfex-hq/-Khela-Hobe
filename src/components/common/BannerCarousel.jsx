@@ -1,17 +1,33 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faChevronLeft, faChevronRight, faImages } from '@fortawesome/free-solid-svg-icons';
 
 /**
- * Responsive banner image carousel supporting 1-4 optional tournament images.
+ * Responsive banner image carousel supporting 1-4 optional tournament images
+ * with automatic 30-second rotation.
  */
 export const BannerCarousel = ({
   images = [],
   title = 'Tournament Banner',
   heightClass = 'h-56 sm:h-80',
+  autoPlayIntervalMs = 30000,
 }) => {
   const validImages = (Array.isArray(images) ? images : []).filter(Boolean).slice(0, 4);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+
+  const hasMultiple = validImages.length > 1;
+  const safeIdx = activeIndex >= validImages.length ? 0 : activeIndex;
+
+  useEffect(() => {
+    if (!hasMultiple || isPaused || !autoPlayIntervalMs || autoPlayIntervalMs <= 0) {
+      return undefined;
+    }
+    const timer = setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % validImages.length);
+    }, autoPlayIntervalMs);
+    return () => clearInterval(timer);
+  }, [hasMultiple, isPaused, autoPlayIntervalMs, validImages.length, safeIdx]);
 
   if (validImages.length === 0) {
     return (
@@ -21,19 +37,20 @@ export const BannerCarousel = ({
     );
   }
 
-  const safeIdx = activeIndex >= validImages.length ? 0 : activeIndex;
-  const hasMultiple = validImages.length > 1;
-
   const goPrev = () => setActiveIndex((prev) => (prev - 1 + validImages.length) % validImages.length);
   const goNext = () => setActiveIndex((prev) => (prev + 1) % validImages.length);
 
   return (
-    <div className="flex flex-col">
+    <div
+      className="flex flex-col"
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+    >
       <div className={`relative w-full ${heightClass} overflow-hidden bg-dark-background group`}>
         <img
           src={validImages[safeIdx]}
           alt={`${title} slide ${safeIdx + 1}`}
-          className="w-full h-full object-cover transition-opacity duration-300"
+          className="w-full h-full object-cover transition-opacity duration-500"
         />
 
         {hasMultiple && (

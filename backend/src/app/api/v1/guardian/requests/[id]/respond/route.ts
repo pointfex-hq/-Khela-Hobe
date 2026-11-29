@@ -77,8 +77,8 @@ export async function POST(
           type: isAccept ? 'LINK_VERIFIED' : 'LINK_REJECTED',
           title: isAccept ? 'Guardian Link Approved' : 'Guardian Link Declined',
           message: isAccept
-            ? `${playerName} accepted your Guardian Safety ID link request.`
-            : `${playerName} declined your Guardian Safety ID link request.`,
+            ? `${playerName} accepted your Guardian User ID link request.`
+            : `${playerName} declined your Guardian User ID link request.`,
           read: false,
         },
       }),
@@ -88,8 +88,8 @@ export async function POST(
           type: NotificationType.GUARDIAN_LINK_REQUEST,
           title: isAccept ? 'Guardian Link Approved' : 'Guardian Link Declined',
           message: isAccept
-            ? `${playerName} accepted your Safety ID link request.`
-            : `${playerName} declined your Safety ID link request.`,
+            ? `${playerName} accepted your User ID link request.`
+            : `${playerName} declined your User ID link request.`,
           link: '/guardian/children',
         },
       }),

@@ -37,10 +37,14 @@ export function resolveProfileAge(profile?: {
   dateOfBirth?: Date | string | null;
 } | null): number | null {
   if (!profile) return null;
+  const dobAge = computeAgeFromDob(profile.dateOfBirth);
+  if (typeof dobAge === 'number') {
+    return dobAge;
+  }
   if (typeof profile.age === 'number' && Number.isFinite(profile.age) && profile.age > 0) {
     return profile.age;
   }
-  return computeAgeFromDob(profile.dateOfBirth);
+  return null;
 }
 
 export async function getViewerEligibilityProfile(

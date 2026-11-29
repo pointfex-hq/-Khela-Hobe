@@ -3,10 +3,16 @@ import { matchService } from './matchService';
 
 export const organizerService = {
   getOrganizerDashboard: async (organizerId = null) => {
-    const res = await matchService.getMyCreatedMatches('all', organizerId);
+    const [res, appsRes] = await Promise.all([
+      matchService.getMyCreatedMatches('all', organizerId),
+      applicationService.getOrganizerApplications(null, { status: 'PENDING' }).catch(() => ({ data: [] })),
+    ]);
     const matches = res.data || [];
     const counts = res.counts || {};
     const totalParticipants = matches.reduce((sum, m) => sum + (m.filledSlots || 0), 0);
+    const pendingAppsCount = Array.isArray(appsRes?.data)
+      ? appsRes.data.filter((a) => String(a.status || '').toUpperCase() === 'PENDING').length
+      : 0;
 
     return {
       success: true,
@@ -17,7 +23,7 @@ export const organizerService = {
           active: (counts.open ?? 0) + (counts.inProgress ?? 0),
           completed: counts.completed ?? 0,
           participants: totalParticipants,
-          pendingApps: 0,
+          pendingApps: pendingAppsCount,
         },
         activeMatches: matches,
         pendingAlert: null,

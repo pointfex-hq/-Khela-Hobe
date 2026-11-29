@@ -96,7 +96,29 @@ export const eventService = {
       message:
         action === 'APPROVE'
           ? 'Tournament approved and published!'
-          : 'Tournament rejected with moderation feedback.',
+          : action === 'ARCHIVE'
+            ? 'Tournament archived and hidden from players.'
+            : action === 'RESTORE'
+              ? 'Tournament restored to active public listing.'
+              : 'Tournament rejected with moderation feedback.',
+    };
+  },
+
+  archiveEvent: async (id) => {
+    const response = await apiClient.patch(`/events/${id}`, { status: 'ARCHIVED' });
+    return {
+      success: true,
+      data: unwrapEnvelope(response),
+      message: 'Tournament archived and hidden from players.',
+    };
+  },
+
+  restoreEvent: async (id) => {
+    const response = await apiClient.patch(`/events/${id}`, { status: 'APPROVED' });
+    return {
+      success: true,
+      data: unwrapEnvelope(response),
+      message: 'Tournament restored from archive.',
     };
   },
 

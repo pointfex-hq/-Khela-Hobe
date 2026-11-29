@@ -266,7 +266,7 @@ export const TicketCheckInPage = () => {
   const handleIssueTicket = async (e) => {
     e.preventDefault();
     if (!selectedEventId || !issueSafetyId.trim()) {
-      toastService.error('Select a tournament and enter the player Safety ID.');
+      toastService.error('Select a tournament and enter the player User ID.');
       return;
     }
     setIssuingTicket(true);
@@ -748,7 +748,7 @@ export const TicketCheckInPage = () => {
             </div>
             <label className="flex flex-col gap-1">
               <span className="text-xs font-label font-semibold">
-                Restrict to Specific Player Safety IDs (Optional, comma-separated)
+                Restrict to Specific Player User IDs (Optional, comma-separated)
               </span>
               <input
                 type="text"
@@ -833,11 +833,11 @@ export const TicketCheckInPage = () => {
             <span>Issue Direct Pass to Player Account</span>
           </h2>
           <p className="font-body text-xs text-light-muted dark:text-dark-muted">
-            Send complimentary or VIP tickets directly to a player&apos;s account using their Safety ID. They will immediately see the tickets in their My Tickets wallet.
+            Send complimentary or VIP tickets directly to a player&apos;s account using their User ID. They will immediately see the tickets in their My Tickets wallet.
           </p>
 
           <label className="flex flex-col gap-1">
-            <span className="text-xs font-label font-semibold">Recipient Safety ID</span>
+            <span className="text-xs font-label font-semibold">Recipient User ID</span>
             <input
               type="text"
               required

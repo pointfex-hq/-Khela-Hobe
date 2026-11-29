@@ -15,6 +15,7 @@ import { useAppStore } from '../../store/useAppStore';
 import { haversineDistanceKm } from '../../utils/formatters';
 import {
   isUserEligibleForMatch,
+  needsProfileZoneCompletion,
   formatMatchGenderLabel,
   formatMatchAgeLabel,
 } from '../../utils/matchEligibility';
@@ -223,13 +224,13 @@ export const ExploreMatchesPage = () => {
             Showing {viewMode === 'grid' ? `${matches.length} of ${totalMatchesCount}` : matches.length} eligible active match{(viewMode === 'grid' ? totalMatchesCount : matches.length) === 1 ? '' : 'es'}
             {userLocation ? ' • Sorted nearest your location first' : ''}
           </p>
-          {user && (!user.age || !user.gender) && (
+          {user && needsProfileZoneCompletion(user) && (
             <p className="font-body text-xs text-warning mt-1">
-              Update your <strong>Age</strong> &amp; <strong>Gender</strong> in{' '}
+              Update your profile (<strong>Area/Zone</strong>, <strong>Date of Birth</strong> &amp; <strong>Gender</strong>) in{' '}
               <Link to={ROUTES.PLAYER_PROFILE_EDIT} className="underline font-semibold">
                 My Profile
               </Link>{' '}
-              to see Boys/Girls Only &amp; age-restricted matches.
+              to see nearest matches in your zone and age/gender-restricted matches.
             </p>
           )}
         </div>
@@ -538,7 +539,15 @@ export const ExploreMatchesPage = () => {
                         Org: {match.organizer?.name || 'Organizer'}
                       </span>
 
-                      {isFull ? (
+                      {match.viewerHasJoined ? (
+                        <Button variant="secondary" size="sm" disabled>
+                          Joined
+                        </Button>
+                      ) : match.viewerHasApplied ? (
+                        <Button variant="tertiary" size="sm" disabled>
+                          Applied
+                        </Button>
+                      ) : isFull ? (
                         <Link to={`/matches/${match.id}`}>
                           <Button variant="tertiary" size="sm">
                             View Details

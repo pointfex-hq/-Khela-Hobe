@@ -20,6 +20,7 @@ import { ROLES } from '../../constants/roles';
 import LoadingSpinner from '../../components/feedback/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import { toastService } from '../../components/feedback/toastService';
+import { formatProfileGenderLabel } from '../../utils/matchEligibility';
 import { ROUTES } from '../../constants/routes';
 
 export const EventParticipantsPage = () => {
@@ -547,7 +548,7 @@ export const EventParticipantsPage = () => {
         <EmptyState
           icon={faUsers}
           title="No teams have applied yet"
-          description="Submitted teams with verified teammate Safety IDs will appear here for review."
+          description="Submitted teams with verified teammate User IDs will appear here for review."
         />
       ) : (
         <div className="flex flex-col gap-4">
@@ -636,18 +637,33 @@ export const EventParticipantsPage = () => {
                     {team.membersJson.map((m, idx) => (
                       <div
                         key={`${m.safetyId}-${idx}`}
-                        className="p-2.5 rounded bg-light-background dark:bg-dark-background border border-light-border dark:border-dark-border flex items-center justify-between text-xs"
+                        className="p-2.5 rounded bg-light-background dark:bg-dark-background border border-light-border dark:border-dark-border flex flex-col gap-1.5 text-xs"
                       >
-                        <div>
-                          <p className="font-semibold">{m.fullName}</p>
-                          <p className="text-[11px] text-light-muted dark:text-dark-muted">
-                            {m.role || 'Player'} {m.phoneNumber ? `• ${m.phoneNumber}` : ''}
-                          </p>
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-semibold truncate">{m.fullName}</p>
+                            <p className="text-[11px] text-light-muted dark:text-dark-muted truncate">
+                              {m.role || 'Player'} {m.phoneNumber ? `• ${m.phoneNumber}` : ''}
+                            </p>
+                          </div>
+                          <span className="px-2 py-0.5 rounded bg-secondary/15 text-secondary font-mono text-[10px] font-bold flex items-center gap-1 shrink-0">
+                            <FontAwesomeIcon icon={faShieldHalved} />
+                            {m.safetyId}
+                          </span>
                         </div>
-                        <span className="px-2 py-0.5 rounded bg-secondary/15 text-secondary font-mono text-[10px] font-bold flex items-center gap-1">
-                          <FontAwesomeIcon icon={faShieldHalved} />
-                          {m.safetyId}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-light-muted dark:text-dark-muted">
+                          {(typeof m.age === 'number' || m.gender) && (
+                            <span className="px-1.5 py-0.5 rounded bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border">
+                              {typeof m.age === 'number' ? `${m.age} yrs` : 'Age N/A'}
+                              {m.gender ? ` • ${formatProfileGenderLabel(m.gender)}` : ''}
+                            </span>
+                          )}
+                          {m.stats && (
+                            <span className="px-1.5 py-0.5 rounded bg-success/10 text-success font-semibold tabular-nums">
+                              {m.stats.showUpRate ?? 100}% Show-Up ({m.stats.matchesPlayed ?? 0} played)
+                            </span>
+                          )}
+                        </div>
                       </div>
                     ))}
                   </div>

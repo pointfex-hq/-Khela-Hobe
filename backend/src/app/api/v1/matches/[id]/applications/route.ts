@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { fail, handleRouteError, ok } from '@/lib/http';
 import { verifySession } from '@/lib/auth';
 import { toApplicationDto } from '@/lib/mappers';
+import { buildApplicantDetailsMap } from '@/lib/matchPasses';
 
 export async function GET(
   request: NextRequest,
@@ -34,7 +35,8 @@ export async function GET(
       },
     });
 
-    return ok(applications.map(toApplicationDto));
+    const detailsMap = await buildApplicantDetailsMap(applications.map((a) => a.userId));
+    return ok(applications.map((a) => toApplicationDto(a, detailsMap.get(a.userId))));
   } catch (error) {
     return handleRouteError(error);
   }

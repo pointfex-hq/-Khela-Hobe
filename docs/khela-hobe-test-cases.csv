@@ -1,0 +1,63 @@
+﻿Test Case ID,Module,Feature / Scenario,Preconditions,Test Steps,Test Data,Expected Result,Priority,Type,Status,Notes
+TC-AUTH-01,Authentication & OTP,Register new Player account with valid email and Date of Birth,User is on /register and email is not already registered.,"1. Select 'Player' role.
+2. Enter Full Name, Email, Phone, Date of Birth, and strong Password.
+3. Agree to terms and click Create Account.","Email: player.test@example.com, DOB: 2002-05-14","Account is created, age is calculated from DOB, User ID (KH-...) is generated, and 6-digit OTP verification email is sent via Brevo/Gmail SMTP.",Critical,Functional,Pass,Verified register/route.ts + mailer fallback
+TC-AUTH-02,Authentication & OTP,Verify email OTP delivery and resend flow,User registered with unverified email.,"1. Open email verification modal/page.
+2. Click 'Resend OTP'.
+3. Enter 6-digit OTP received in inbox and submit.",6-digit OTP code,OTP arrives in recipient inbox cleanly (Brevo API or Gmail SMTP fallback) and emailVerified updates to true.,Critical,Integration,Pass,Fixed verified sender + SMTP fallback
+TC-AUTH-03,Authentication & OTP,Google OAuth Sign-In and manual Date of Birth entry,User clicks 'Continue with Google' on /login.,"1. Complete Google OAuth consent.
+2. Navigate to /player/profile/edit.
+3. Enter Date of Birth manually and click Save Changes.",DOB: 2001-08-20,Google account links automatically; user sees guidance note and can input DOB manually with live calculated age saved to DB.,High,Functional,Pass,Verified /player/profile/edit
+TC-PROF-01,Player Profile & Privacy,"New user profile completion banner on Home, Dashboard, Explore, and Map","New user missing Area/Zone, DOB, or Gender logs in.","1. Visit /player/home, /player/dashboard, /matches, and /player/map.
+2. Observe profile completion notice.
+3. Click 'Update Profile' and fill missing fields.","Area: Banani, City: Dhaka, Gender: MALE, DOB: 2001-01-10","Prompt directs new user to complete profile; once saved, prompt disappears and nearby/eligible matches load accurately.",High,Usability,Pass,Verified needsProfileZoneCompletion()
+TC-PROF-02,Player Profile & Privacy,Persist Weekly Availability and Privacy toggles,Logged-in player on /player/profile/edit.,"1. Select 2+ Weekly Availability slots.
+2. Enable 'Hide phone number until match accepted' and 'Show general area only'.
+3. Click Save Changes and refresh profile.",Availability: Weekdays 6-10 PM; hidePhoneUntilAccepted: true,Availability badges display on /player/profile; phone number stays hidden from non-confirmed organizers and public profile viewers.,High,Functional,Pass,Persisted on PlayerProfile
+TC-PROF-03,Player Profile & Privacy,Profile / Match image upload compression and size error handling,Logged-in user uploading avatar or match cover photo.,"1. Upload a 4.5 MB JPG/PNG image.
+2. Upload an >10 MB invalid/oversized image.",4.5 MB photo + 12 MB photo,4.5 MB photo compresses client-side/server-side via sharp and uploads cleanly; oversized file shows clear size limit toast instead of generic server error.,High,Negative / Boundary,Pass,Fixed sharp compression + error toast
+TC-MATCH-01,Quick Match Lifecycle,Save Quick Match as Draft and publish later,Host-enabled user or Verified Organizer on /organizer/matches/create.,"1. Fill match fields for future date.
+2. Click 'Save Draft'.
+3. Verify match is invisible on public /matches.
+4. Open /organizer/matches -> Drafts tab and click 'Publish Live'.","Title: Banani Midnight Futsal, Status: DRAFT -> OPEN","Draft stays hidden from players; after clicking Publish Live, match becomes visible publicly and triggers area alerts.",High,Functional,Pass,Supports DRAFT MatchStatus
+TC-MATCH-02,Quick Match Lifecycle,Archive and Restore match from organizer dashboard,Organizer owns an OPEN or COMPLETED match.,"1. Open /organizer/matches.
+2. Click 'Archive' on a match.
+3. Verify players get 404/hidden on /matches and /matches/:id.
+4. Switch to Archived tab and click 'Restore'.",Status: OPEN -> ARCHIVED -> OPEN,Archived matches are completely hidden from players and search results; Restored matches reappear cleanly.,High,Functional,Pass,Enforced in GET /matches & /matches/[id]
+TC-MATCH-03,Quick Match Lifecycle,Delete Match permanently from Edit Match screen,Organizer opens /organizer/matches/:matchId/edit.,"1. Click 'Delete Match' in header or Danger Zone.
+2. Confirm permanent deletion in dialog.",Valid matchId owned by user,"Match is deleted from DB, enrolled participants are notified, and match disappears from Zustand cache & lists.",Medium,Functional,Pass,DELETE /api/v1/matches/[id]
+TC-FLOW-01,Match Join / Approval Flow,Instant Join -> Joined state -> Release Slot -> Join Match everywhere,Eligible player signed in on /matches or /player/home.,"1. Click 'Join Match' on an Open Join future match.
+2. Observe card button on Explore, Home, Map, Landing, and Details.
+3. Open Match Details or My Matches and click 'Release Slot / Withdraw'.","Mode: INSTANT_JOIN, Future date","Button updates to 'Joined' across every view immediately; after releasing slot, button reverts back to 'Join Match' and slot count decrements.",Critical,End-to-End,Pass,Synced Zustand cache + toMatchDto
+TC-FLOW-02,Match Join / Approval Flow,Approval Required -> Applied -> Approved (Joined) or Rejected (Join/Apply),Eligible player views Approval Required match; Organizer reviews requests.,"1. Player clicks 'Apply' and submits request -> verify button shows 'Applied'.
+2a. Organizer approves application -> verify button changes to 'Joined'.
+2b. Organizer rejects another application -> verify button reverts to 'Apply / Join'.",Mode: APPLICATION_REQUIRED,Application review modal displays player stats/age/gender/User ID; card button accurately reflects Applied -> Joined on approval or back to Apply on rejection.,Critical,End-to-End,Pass,Verified viewerJoinState transitions
+TC-FLOW-03,My Matches & Passes,Future joined match appears under Upcoming Matches with One-Time Pass,Player joins a match scheduled in a future date/time.,"1. Navigate to /player/my-matches.
+2. Inspect Upcoming Matches and Active Passes tabs.
+3. Open One-Time Pass modal and verify 6-digit OTP + QR code.",Future startTime/endTime,Match appears under Upcoming Matches (NOT Match History) with 'Confirmed Slot' badge and valid 6-digit OTP/QR pass until match endTime.,Critical,Regression,Pass,Fixed epoch seconds vs ms bug
+TC-FLOW-04,Organizer Check-In,Verify Quick Match One-Time Pass via OTP or QR scan,Organizer on /organizer/matches/:matchId/participants with joined players.,"1. Click 'Verify Pass' or enter 6-digit OTP / scan QR payload.
+2. Submit verification.",Valid 6-digit OTP / KH-MP-... token,Player is marked Checked In & Confirmed; one-time pass transitions to USED; invalid/expired passes are rejected.,High,Functional,Pass,POST /matches/[id]/passes/verify
+TC-ELIG-01,Eligibility Controls,Enforce Gender & Age limits on Quick Matches and Tournaments,"Player profile has Age=17, Gender=FEMALE.","1. Attempt to view/apply to a Boys Only or 18-30 tournament/match.
+2. Attempt to apply to Girls Only or All Ages 16-25 tournament.","Tournament: BOYS_ONLY, Age 18-30 vs GIRLS_ONLY, Age 16-25",Ineligible player is blocked cleanly with explicit age/gender reason; eligible player can join/register team.,High,Security / Validation,Pass,Backend + frontend eligibility parity
+TC-TOURN-01,Tournaments & Tickets,Finished tournament switches CTA to 'View Results' and hides 'Tickets',Admin/Organizer marks tournament status as COMPLETED.,"1. Open /tournaments.
+2. Locate the completed tournament card.
+3. Click 'View Results'.",Tournament status: COMPLETED,Card button reads 'View Results' (links to /events/:id#results) and Spectator 'Tickets' button is hidden.,High,Functional,Pass,Verified TournamentsPage + EventCard
+TC-TOURN-02,Tournaments & Tickets,Banner carousel 30s auto-rotation and manual controls,Tournament with 2-4 banner images on /events/:id.,"1. Open Event Details.
+2. Wait 30 seconds without hovering OR click Next/Prev arrows.
+3. Hover over banner to pause auto-play.",3 banner images,Carousel advances slides automatically every 30s and supports manual arrows/dots.,Low,UI,Pass,BannerCarousel autoPlayIntervalMs=30000
+TC-TOURN-03,Tournaments & Tickets,Archive & Restore tournament by Organizer or Admin,Admin on /admin/tournaments or Organizer on /organizer/events.,"1. Click 'Archive' on an approved tournament.
+2. Confirm tournament disappears from public /tournaments and /events/:id.
+3. Filter by Archived and click 'Restore'.",Status: APPROVED -> ARCHIVED -> APPROVED,Archived tournaments are hidden from players; restoring makes them publicly accessible again.,High,Functional,Pass,Verified events/[id] + moderate route
+TC-ANAL-01,Analytics & State Cache,"Home & Dashboard analytics load live data for Player, Organizer, Admin","Database contains users, matches, and participation rows.","1. Open /player/home & /player/dashboard.
+2. Open /organizer/dashboard.
+3. Open /admin/dashboard.",Time range: 7d,All KPI cards and Recharts bar charts render live DB metrics (0 console/404 errors) and instant Zustand cached loads on revisit.,High,Integration / Perf,Pass,Added /analytics/player & organizer
+TC-ADMIN-01,Admin Governance,Authorize Roles multi-role grant & revoke on single account,Admin logged in on /admin/users.,"1. Open Authorize Roles tab or click 'Authorize Roles' on a user.
+2. Check both PLAYER and ORGANIZER (or GUARDIAN) and save.
+3. Verify user receives multi-role access and audit log entry.","Roles: ['PLAYER', 'ORGANIZER']",Account retains multiple active roles simultaneously; Admin cannot revoke own active ADMIN role.,Critical,RBAC / Security,Pass,PATCH /api/v1/admin/users/[id]/roles
+TC-UI-01,Layout & Theme Contrast,"Light mode contrast, static sidebar scroll, header cleanup, no card overlap",User toggles Light Mode and views Match Details / Dashboard.,"1. Switch theme to Light Mode.
+2. Inspect text, warnings, badges, buttons.
+3. Scroll main content in DashboardLayout and MatchDetailsPage.
+4. Locate Sign Out in Sidebar profile section.","Theme: Light Mode, Desktop 1440px",All text/warning/success/badge elements meet contrast; sidebar stays fixed; top searchbar & desktop avatar removed; Sign Out sits in sidebar; Host card never goes behind Match Fee card.,High,UI / Visual,Pass,Fixed index.css + layout + aside
+TC-SEC-01,Security & Caching,Redis Cloud read/write cache & DDoS flood IP auto-blocking,Backend running with REDIS_URL pointing to Redis Cloud.,"1. Verify Redis Cloud PING -> PONG and key SET/GET.
+2. Send >100 rapid burst requests from one IP in <10s to /api/v1/matches.
+3. Send vulnerability probe (/.env).",Test IP: 198.51.100.42,Redis Cloud caches/invalidates cleanly; DDoS guard auto-blocks abusive IP on burst/scanner probe returning HTTP 403 IP_BLOCKED with Retry-After header; Admin can inspect/unblock via /api/v1/admin/security/blocked-ips.,Critical,Security / Load,Pass,Verified via Node ioredis + ddosGuard

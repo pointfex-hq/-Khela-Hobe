@@ -16,6 +16,7 @@ import {
   faPlus,
   faXmark,
   faCreditCard,
+  faCircleExclamation,
 } from '@fortawesome/free-solid-svg-icons';
 import { eventService } from '../../services/endpoints/eventService';
 import { paymentService } from '../../services/endpoints/paymentService';
@@ -24,6 +25,11 @@ import Modal from '../../components/modals/Modal';
 import LoadingSpinner from '../../components/feedback/LoadingSpinner';
 import BannerCarousel from '../../components/common/BannerCarousel';
 import { toastService } from '../../components/feedback/toastService';
+import {
+  isUserEligibleForMatch,
+  formatMatchGenderLabel,
+  formatMatchAgeLabel,
+} from '../../utils/matchEligibility';
 import { ROUTES } from '../../constants/routes';
 
 export const EventDetailsPage = () => {
@@ -109,12 +115,19 @@ export const EventDetailsPage = () => {
     try {
       const res = await eventService.lookupSafetyPlayer(code);
       if (res?.data) {
+        const teammateElig = isUserEligibleForMatch(res.data, event);
+        if (!teammateElig.eligible) {
+          toastService.error(
+            `Teammate ${res.data.fullName} (${res.data.safetyId}) is not eligible: ${(teammateElig.reason || 'Does not meet age/gender requirements.').replace(/match/gi, 'tournament')}`
+          );
+          return;
+        }
         setTeammates((prev) => [...prev, res.data]);
         setSafetyInput('');
         toastService.success(`Added ${res.data.fullName} (${res.data.safetyId})`);
       }
     } catch (err) {
-      toastService.error(err?.message || `No player found for Safety ID "${code}".`);
+      toastService.error(err?.message || `No player found for User ID "${code}".`);
     } finally {
       setLookingUp(false);
     }
@@ -138,7 +151,7 @@ export const EventDetailsPage = () => {
     const requiredTeammates = Math.max(0, (event.teamSize || 7) - 1);
     if (teammates.length < requiredTeammates) {
       toastService.error(
-        `Please add ${requiredTeammates - teammates.length} more teammate(s) using their Safety ID to complete your ${event.teamSize}-player squad.`
+        `Please add ${requiredTeammates - teammates.length} more teammate(s) using their User ID to complete your ${event.teamSize}-player squad.`
       );
       return;
     }
@@ -213,6 +226,9 @@ export const EventDetailsPage = () => {
   }
 
   const remainingTeams = Math.max(0, (event.totalTeams || 16) - (event.registeredTeams || 0));
+  const isFinished = event.status === 'COMPLETED' || event.status === 'CANCELLED';
+  const eligibility = event.viewerEligibility ?? isUserEligibleForMatch(user, event);
+  const isEligible = Boolean(eligibility?.eligible);
 
   return (
     <div className="max-w-6xl w-full mx-auto flex flex-col gap-6">
@@ -273,9 +289,17 @@ export const EventDetailsPage = () => {
               heightClass="h-56 sm:h-80"
             />
             <div className="p-4 sm:p-6 flex flex-col gap-3">
-              <span className="self-start px-2.5 py-1 rounded-full bg-light-surface-elevated dark:bg-dark-surface-elevated text-primary font-label text-label-sm font-semibold">
-                {event.format || `${event.sport} • Tournament`}
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2.5 py-1 rounded-full bg-light-surface-elevated dark:bg-dark-surface-elevated text-primary font-label text-label-sm font-semibold">
+                  {event.format || `${event.sport} • Tournament`}
+                </span>
+                <span className="px-2.5 py-1 rounded-full bg-secondary/15 text-secondary font-label text-label-sm font-semibold">
+                  {formatMatchGenderLabel(event.genderRestriction)}
+                </span>
+                <span className="px-2.5 py-1 rounded-full bg-primary/15 text-primary font-label text-label-sm font-semibold tabular-nums">
+                  {formatMatchAgeLabel(event.minAge, event.maxAge)}
+                </span>
+              </div>
               <h1 className="font-headline text-headline-lg font-bold tracking-tight">
                 {event.title}
               </h1>
@@ -386,7 +410,7 @@ export const EventDetailsPage = () => {
 
           {/* Leaderboard, Match Results & Champions */}
           {(event.results || (event.standings && event.standings.length > 0) || (event.fixtures && event.fixtures.length > 0)) && (
-            <div className="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-4 sm:p-6 flex flex-col gap-5">
+            <div id="results" className="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-4 sm:p-6 flex flex-col gap-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-headline text-title-md font-bold flex items-center gap-2">
                   <FontAwesomeIcon icon={faTrophy} className="text-primary" />
@@ -575,36 +599,72 @@ export const EventDetailsPage = () => {
           </div>
 
           <div className="flex flex-col gap-2.5">
-            {event.spectatorMode !== 'NONE' && (
-              <button
-                type="button"
-                onClick={() =>
-                  navigate(ROUTES.TICKET_BOOKING.replace(':eventId', event.id))
-                }
-                className="w-full py-3 rounded-md bg-primary text-on-primary font-label text-label-lg font-semibold hover:opacity-90 transition-opacity shadow-sm flex items-center justify-center gap-2"
-              >
-                <FontAwesomeIcon icon={faTicket} className="text-sm" />
+            {isFinished ? (
+              <div className="p-3.5 rounded-md bg-success/10 border border-success/30 text-xs text-success font-semibold flex flex-col gap-2">
                 <span>
-                  {event.spectatorMode === 'LIMITED_TICKETS'
-                    ? `Buy Spectator Tickets (BDT ${event.ticketPrice})`
-                    : 'Get Free Spectator Pass'}
+                  {event.status === 'CANCELLED'
+                    ? 'This tournament has been cancelled.'
+                    : 'This tournament has finished. Team registration and spectator ticketing are now closed.'}
                 </span>
-              </button>
-            )}
+                {event.status === 'COMPLETED' && (
+                  <a href="#results" className="underline font-label font-bold text-primary">
+                    Jump to Final Results &amp; Standings ↓
+                  </a>
+                )}
+              </div>
+            ) : (
+              <>
+                {event.spectatorMode !== 'NONE' && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate(ROUTES.TICKET_BOOKING.replace(':eventId', event.id))
+                    }
+                    className="w-full py-3 rounded-md bg-primary text-on-primary font-label text-label-lg font-semibold hover:opacity-90 transition-opacity shadow-sm flex items-center justify-center gap-2"
+                  >
+                    <FontAwesomeIcon icon={faTicket} className="text-sm" />
+                    <span>
+                      {event.spectatorMode === 'LIMITED_TICKETS'
+                        ? `Buy Spectator Tickets (BDT ${event.ticketPrice})`
+                        : 'Get Free Spectator Pass'}
+                    </span>
+                  </button>
+                )}
 
-            <button
-              type="button"
-              onClick={() => setIsRegisterModalOpen(true)}
-              className="w-full py-2.5 rounded-md bg-light-surface-elevated dark:bg-dark-surface-elevated border border-light-border dark:border-dark-border text-light-on-surface dark:text-dark-on-surface font-label text-xs sm:text-sm font-semibold hover:border-primary transition-colors flex items-center justify-center gap-2"
-            >
-              <FontAwesomeIcon icon={faUsers} className="text-xs" />
-              <span>Apply / Register Team Squad</span>
-            </button>
+                {!isEligible ? (
+                  <div className="flex flex-col gap-2">
+                    <div className="p-3 rounded-md bg-warning/10 border border-warning/30 flex items-start gap-2 text-warning text-xs font-body">
+                      <FontAwesomeIcon icon={faCircleExclamation} className="mt-0.5 shrink-0" />
+                      <span>
+                        {(eligibility?.reason || 'You do not meet this tournament’s age or gender requirements.').replace(/match/gi, 'tournament')}
+                      </span>
+                    </div>
+                    {user && (
+                      <Link
+                        to={ROUTES.PLAYER_PROFILE_EDIT}
+                        className="w-full py-2.5 rounded-md bg-secondary/15 border border-secondary/40 text-secondary font-label text-xs font-semibold text-center hover:bg-secondary/20 transition-colors"
+                      >
+                        Update Age &amp; Gender in Profile
+                      </Link>
+                    )}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setIsRegisterModalOpen(true)}
+                    className="w-full py-2.5 rounded-md bg-light-surface-elevated dark:bg-dark-surface-elevated border border-light-border dark:border-dark-border text-light-on-surface dark:text-dark-on-surface font-label text-xs sm:text-sm font-semibold hover:border-primary transition-colors flex items-center justify-center gap-2"
+                  >
+                    <FontAwesomeIcon icon={faUsers} className="text-xs" />
+                    <span>Apply / Register Team Squad</span>
+                  </button>
+                )}
+              </>
+            )}
           </div>
         </aside>
       </div>
 
-      {/* Team Registration Modal with Teammates by Safety ID */}
+      {/* Team Registration Modal with Teammates by User ID */}
       <Modal
         isOpen={isRegisterModalOpen}
         onClose={() => setIsRegisterModalOpen(false)}
@@ -614,7 +674,7 @@ export const EventDetailsPage = () => {
         <form onSubmit={handleRegisterTeam} className="flex flex-col gap-4">
           <div className="p-3 rounded-md bg-light-surface-elevated dark:bg-dark-surface-elevated border border-light-border dark:border-dark-border text-xs text-light-muted dark:text-dark-muted">
             Required squad size: <strong>{event.teamSize || 7} players</strong> (You as Captain +{' '}
-            <strong>{Math.max(0, (event.teamSize || 7) - 1)}</strong> verified teammates by Safety ID).
+            <strong>{Math.max(0, (event.teamSize || 7) - 1)}</strong> verified teammates by User ID).
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -643,11 +703,11 @@ export const EventDetailsPage = () => {
             </label>
           </div>
 
-          {/* Squad Builder by Safety ID */}
+          {/* Squad Builder by User ID */}
           <div className="flex flex-col gap-2">
             <span className="font-label text-xs font-semibold flex items-center justify-between">
               <span>Squad Roster ({1 + teammates.length} / {event.teamSize || 7} players)</span>
-              <span className="text-primary font-mono">Your Safety ID: {user?.safetyId || 'Sign in'}</span>
+              <span className="text-primary font-mono">Your User ID: {user?.safetyId || 'Sign in'}</span>
             </span>
 
             {/* Captain badge */}
@@ -686,7 +746,7 @@ export const EventDetailsPage = () => {
                   type="text"
                   value={safetyInput}
                   onChange={(e) => setSafetyInput(e.target.value)}
-                  placeholder="Enter teammate Safety ID (e.g. KH-ABC12345)"
+                  placeholder="Enter teammate User ID (e.g. KH-ABC12345)"
                   className="flex-1 px-3 py-2 rounded-md bg-light-background dark:bg-dark-background border border-light-border dark:border-dark-border font-mono text-xs uppercase focus:border-primary focus:outline-none"
                 />
                 <button

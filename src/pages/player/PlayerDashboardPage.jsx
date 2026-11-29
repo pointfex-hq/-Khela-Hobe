@@ -9,35 +9,45 @@ import {
   faClock,
   faLocationDot,
 } from '@fortawesome/free-solid-svg-icons';
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+} from 'recharts';
 import { useAuth } from '../../hooks/useAuth';
 import StatCard from '../../components/cards/StatCard';
 import Button from '../../components/common/Button';
 import Badge from '../../components/common/Badge';
 import { matchService } from '../../services/endpoints/matchService';
-import { playerService } from '../../services/endpoints/playerService';
+import { useAppStore } from '../../store/useAppStore';
+import { needsProfileZoneCompletion } from '../../utils/matchEligibility';
 import { ROUTES } from '../../constants/routes';
 
 export const PlayerDashboardPage = () => {
   const { user } = useAuth();
   const [upcomingMatches, setUpcomingMatches] = useState([]);
-  const [stats, setStats] = useState({ matchesPlayed: 0, reputation: 100 });
+  const cachedStats = useAppStore((s) => s.playerStats);
+  const fetchPlayerStats = useAppStore((s) => s.fetchPlayerStats);
+  const stats = cachedStats || { matchesPlayed: 0, reputation: 100, weeklyTrend: [] };
+  const showZonePrompt = needsProfileZoneCompletion(user);
 
   useEffect(() => {
     let active = true;
     Promise.all([
       matchService.getMatches({ size: 2 }).catch(() => ({ data: [] })),
-      playerService.getPlayerStats(user?.id).catch(() => ({ data: {} })),
-    ]).then(([matchRes, statsRes]) => {
+      user?.id ? fetchPlayerStats(user.id).catch(() => null) : Promise.resolve(null),
+    ]).then(([matchRes]) => {
       if (!active) return;
       setUpcomingMatches((matchRes.data || []).slice(0, 2));
-      if (statsRes?.data) {
-        setStats((prev) => ({ ...prev, ...statsRes.data }));
-      }
     });
     return () => {
       active = false;
     };
-  }, [user?.id]);
+  }, [user?.id, fetchPlayerStats]);
 
   return (
     <div className="flex flex-col gap-8">
@@ -64,6 +74,28 @@ export const PlayerDashboardPage = () => {
         </div>
       </div>
 
+      {/* New User Zone / Profile Prompt */}
+      {showZonePrompt && (
+        <div className="p-4 sm:p-5 rounded-xl bg-amber-500/10 border border-amber-600/35 dark:bg-warning/10 dark:border-warning/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <FontAwesomeIcon icon={faLocationDot} className="text-warning text-lg mt-0.5 shrink-0" />
+            <div>
+              <h2 className="font-headline text-sm font-bold text-light-on-surface dark:text-dark-on-surface">
+                Complete your profile to unlock zone &amp; nearest matches
+              </h2>
+              <p className="font-body text-xs text-light-muted dark:text-dark-muted mt-0.5">
+                Add your home area/zone, gender, and Date of Birth so we can show nearest games in your zone and age/gender-matched fixtures.
+              </p>
+            </div>
+          </div>
+          <Link to={ROUTES.PLAYER_PROFILE_EDIT} className="shrink-0">
+            <Button variant="primary" size="sm">
+              Update Profile
+            </Button>
+          </Link>
+        </div>
+      )}
+
       {/* Metrics Row */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatCard
@@ -76,14 +108,49 @@ export const PlayerDashboardPage = () => {
           icon={faStar}
           value={`${stats.showUpRate ?? 100}%`}
           label="Attendance Score"
-          subtext="Reliable teammate rating"
+          subtext={`Reputation: ${stats.reputation ?? 100}%`}
         />
         <StatCard
           icon={faTicket}
-          value={upcomingMatches.length}
-          label="Open Matches"
-          subtext="Available to join"
+          value={stats.upcomingCount ?? upcomingMatches.length}
+          label="Upcoming / Active"
+          subtext="Available & joined games"
         />
+      </div>
+
+      {/* Player Activity Analytics */}
+      <div className="p-4 sm:p-6 rounded-xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-sm flex flex-col gap-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="title-1 font-headline font-bold text-light-on-surface dark:text-dark-on-surface">
+              Weekly Match Activity Analytics
+            </h2>
+            <p className="font-body text-xs text-light-muted dark:text-dark-muted">
+              Matches joined across the past 7 days
+            </p>
+          </div>
+          <Badge variant="primary" size="sm">
+            Organized: {stats.matchesOrganized ?? 0}
+          </Badge>
+        </div>
+
+        <div className="h-44 w-full">
+          {Array.isArray(stats.weeklyTrend) && stats.weeklyTrend.some((d) => d.matches > 0) ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={stats.weeklyTrend} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(155,170,162,0.18)" />
+                <XAxis dataKey="label" tick={{ fill: '#56615D', fontSize: 11 }} />
+                <YAxis allowDecimals={false} tick={{ fill: '#56615D', fontSize: 11 }} />
+                <Tooltip />
+                <Bar dataKey="matches" name="Matches" fill="#26865B" radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          ) : (
+            <div className="h-full flex items-center justify-center rounded-lg bg-light-surface-elevated/60 dark:bg-dark-surface-elevated/40 border border-dashed border-light-border dark:border-dark-border text-xs font-body text-light-muted dark:text-dark-muted px-4 text-center">
+              No matches recorded in the last 7 days yet. Join a local match to populate your weekly trend!
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Upcoming Reserved Games */}

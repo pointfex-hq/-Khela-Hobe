@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
     if (
       statusParam &&
       statusParam !== 'ALL' &&
-      ['PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'COMPLETED', 'CANCELLED'].includes(statusParam)
+      ['PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'COMPLETED', 'CANCELLED', 'ARCHIVED'].includes(statusParam)
     ) {
       where.status = statusParam as TournamentStatus;
     }

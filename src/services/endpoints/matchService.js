@@ -123,11 +123,13 @@ export const matchService = {
 
     const counts = {
       all: serverCounts.total ?? allMatches.length,
+      draft: serverCounts.DRAFT ?? allMatches.filter((m) => m.status === 'DRAFT').length,
       open: serverCounts.OPEN ?? allMatches.filter((m) => m.state === 'open').length,
       full: serverCounts.FULL ?? allMatches.filter((m) => m.state === 'full').length,
       inProgress: serverCounts.IN_PROGRESS ?? allMatches.filter((m) => m.state === 'in-progress').length,
       completed: serverCounts.COMPLETED ?? allMatches.filter((m) => m.state === 'completed').length,
       cancelled: serverCounts.CANCELLED ?? allMatches.filter((m) => m.state === 'cancelled').length,
+      archived: serverCounts.ARCHIVED ?? allMatches.filter((m) => m.status === 'ARCHIVED').length,
     };
 
     return {
@@ -148,7 +150,46 @@ export const matchService = {
     return {
       success: true,
       data: created,
-      message: 'Match created successfully and published immediately.',
+      message:
+        created?.status === 'DRAFT'
+          ? 'Match saved as draft for future publishing.'
+          : 'Match created successfully and published immediately.',
+    };
+  },
+
+  publishMatch: async (id) => {
+    const response = await apiClient.patch(`/matches/${id}`, { status: 'OPEN' });
+    const updated = normalizeMatch(unwrapEnvelope(response));
+    if (updated) useAppStore.getState().upsertMatchInCache(updated);
+    await useAppStore.getState().invalidateMatches({ refetch: true });
+    return {
+      success: true,
+      data: updated,
+      message: 'Draft match published live! Players in your zone have been alerted.',
+    };
+  },
+
+  archiveMatch: async (id) => {
+    const response = await apiClient.patch(`/matches/${id}`, { status: 'ARCHIVED' });
+    const updated = normalizeMatch(unwrapEnvelope(response));
+    useAppStore.getState().removeMatchFromCache?.(id);
+    await useAppStore.getState().invalidateMatches({ refetch: true });
+    return {
+      success: true,
+      data: updated,
+      message: 'Match archived and hidden from players.',
+    };
+  },
+
+  unarchiveMatch: async (id, nextStatus = 'OPEN') => {
+    const response = await apiClient.patch(`/matches/${id}`, { status: nextStatus });
+    const updated = normalizeMatch(unwrapEnvelope(response));
+    if (updated) useAppStore.getState().upsertMatchInCache(updated);
+    await useAppStore.getState().invalidateMatches({ refetch: true });
+    return {
+      success: true,
+      data: updated,
+      message: 'Match restored from archive.',
     };
   },
 
@@ -175,12 +216,47 @@ export const matchService = {
     };
   },
 
-  deleteMatch: async (id) => matchService.cancelMatch(id),
+  deleteMatch: async (id) => {
+    await apiClient.delete(`/matches/${id}`);
+    useAppStore.getState().removeMatchFromCache?.(id);
+    await useAppStore.getState().invalidateMatches({ refetch: true });
+    return {
+      success: true,
+      message: 'Match permanently deleted.',
+    };
+  },
+
+  getMyMatchPasses: async () => {
+    const response = await apiClient.get('/matches/passes/my');
+    const list = unwrapEnvelope(response);
+    return {
+      success: true,
+      data: Array.isArray(list) ? list : [],
+    };
+  },
+
+  verifyMatchPass: async (matchId, code) => {
+    const response = await apiClient.post(`/matches/${matchId}/passes/verify`, {
+      code: String(code || '').trim(),
+    });
+    const res = unwrapEnvelope(response) || {};
+    return {
+      success: true,
+      status: res.status || 'INVALID',
+      message: res.message || '',
+      data: res.data || null,
+    };
+  },
 
   joinMatch: async (matchId, payload = {}) => {
     if (payload.mode === 'APPLICATION_REQUIRED' || payload.isApprovalRequired) {
       const res = await apiClient.post(`/matches/${matchId}/apply`, {
         message: payload.message || payload.playerNote || '',
+      });
+      useAppStore.getState().updateMatchJoinStateInCache(matchId, {
+        viewerHasJoined: false,
+        viewerHasApplied: true,
+        viewerJoinState: 'APPLIED',
       });
       await useAppStore.getState().invalidateMatches({ refetch: true });
       return {
@@ -191,6 +267,12 @@ export const matchService = {
     }
 
     await apiClient.post(`/matches/${matchId}/join`);
+    useAppStore.getState().updateMatchJoinStateInCache(matchId, {
+      viewerHasJoined: true,
+      viewerHasApplied: false,
+      viewerJoinState: 'JOINED',
+      deltaSlots: 1,
+    });
     await useAppStore.getState().invalidateMatches({ refetch: true });
     return {
       success: true,
@@ -200,6 +282,12 @@ export const matchService = {
 
   leaveMatch: async (matchId) => {
     await apiClient.post(`/matches/${matchId}/leave`);
+    useAppStore.getState().updateMatchJoinStateInCache(matchId, {
+      viewerHasJoined: false,
+      viewerHasApplied: false,
+      viewerJoinState: 'NONE',
+      deltaSlots: -1,
+    });
     await useAppStore.getState().invalidateMatches({ refetch: true });
     return { success: true, message: 'Successfully removed from match roster.' };
   },

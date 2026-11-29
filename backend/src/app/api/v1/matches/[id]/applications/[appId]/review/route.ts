@@ -8,6 +8,7 @@ import { toApplicationDto } from '@/lib/mappers';
 import { invalidateMatchesCache } from '@/lib/cache';
 import { sendPreferenceAwareEmail } from '@/lib/emailDispatcher';
 import { matchApplicationUpdateEmailTemplate } from '@/lib/emailTemplates';
+import { generateMatchPassData } from '@/lib/matchPasses';
 
 const reviewSchema = z.object({
   status: z.enum(['APPROVED', 'REJECTED']),
@@ -57,11 +58,13 @@ export async function POST(
           if (match.participants.length >= match.capacity) {
             throw { code: 'CUSTOM_BAD_REQUEST', message: 'Match has reached full capacity' };
           }
+          const passData = generateMatchPassData();
           await tx.matchParticipant.create({
             data: {
               matchId: id,
               userId: app.userId,
               status: ParticipantStatus.CONFIRMED,
+              ...passData,
             },
           });
           if (match.participants.length + 1 >= match.capacity && match.status === MatchStatus.OPEN) {

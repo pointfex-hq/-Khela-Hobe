@@ -27,24 +27,24 @@ export const Alert = ({
 
   const variantStyles = {
     info: {
-      container: 'bg-primary/10 border-primary/30 text-light-on-background dark:text-dark-on-background',
+      container: 'bg-primary/15 border-[#156338]/30 dark:bg-primary/10 dark:border-primary/30 text-light-on-background dark:text-dark-on-background',
       icon: faInfoCircle,
-      iconColor: 'text-primary',
+      iconColor: 'text-[#156338] dark:text-primary',
     },
     success: {
-      container: 'bg-success/10 border-success/30 text-light-on-background dark:text-dark-on-background',
+      container: 'bg-emerald-500/12 border-emerald-600/30 dark:bg-success/10 dark:border-success/30 text-light-on-background dark:text-dark-on-background',
       icon: faCheckCircle,
-      iconColor: 'text-success',
+      iconColor: 'text-emerald-700 dark:text-success',
     },
     warning: {
-      container: 'bg-warning/10 border-warning/30 text-light-on-background dark:text-dark-on-background',
+      container: 'bg-amber-500/15 border-amber-600/35 dark:bg-warning/10 dark:border-warning/30 text-light-on-background dark:text-dark-on-background',
       icon: faTriangleExclamation,
-      iconColor: 'text-warning',
+      iconColor: 'text-amber-700 dark:text-warning',
     },
     error: {
-      container: 'bg-error/10 border-error/30 text-light-on-background dark:text-dark-on-background',
+      container: 'bg-error/12 border-error/35 text-light-on-background dark:text-dark-on-background',
       icon: faCircleExclamation,
-      iconColor: 'text-error',
+      iconColor: 'text-red-700 dark:text-error',
     },
   };
 
@@ -66,7 +66,7 @@ export const Alert = ({
             {title}
           </h4>
         )}
-        <div className="font-body text-xs sm:text-sm text-light-muted dark:text-dark-muted mt-0.5">
+        <div className="font-body text-xs sm:text-sm text-light-on-surface/85 dark:text-dark-muted mt-0.5">
           {children}
         </div>
       </div>

@@ -10,7 +10,7 @@ import { broadcastAreaMatchAlert } from '@/lib/areaNotifications';
 import { recordAuditLog } from '@/lib/audit';
 
 const moderateSchema = z.object({
-  action: z.enum(['APPROVE', 'REJECT']),
+  action: z.enum(['APPROVE', 'REJECT', 'ARCHIVE', 'RESTORE']),
   note: z.string().trim().max(500).optional().nullable(),
 });
 
@@ -36,8 +36,13 @@ export async function POST(
     const body = await request.json();
     const parsed = moderateSchema.parse(body);
 
-    const isApprove = parsed.action === 'APPROVE';
-    const nextStatus = isApprove ? TournamentStatus.APPROVED : TournamentStatus.REJECTED;
+    const isApprove = parsed.action === 'APPROVE' || parsed.action === 'RESTORE';
+    const nextStatus =
+      parsed.action === 'ARCHIVE'
+        ? TournamentStatus.ARCHIVED
+        : isApprove
+          ? TournamentStatus.APPROVED
+          : TournamentStatus.REJECTED;
 
     const updated = await prisma.tournament.update({
       where: { id },
@@ -53,14 +58,29 @@ export async function POST(
       },
     });
 
+    const titleText =
+      parsed.action === 'ARCHIVE'
+        ? 'Tournament Archived'
+        : parsed.action === 'RESTORE'
+          ? 'Tournament Restored to Public'
+          : isApprove
+            ? 'Tournament Approved!'
+            : 'Tournament Moderation Update';
+    const messageText =
+      parsed.action === 'ARCHIVE'
+        ? `Your tournament "${tournament.title}" has been archived and hidden from players.`
+        : parsed.action === 'RESTORE'
+          ? `Your tournament "${tournament.title}" has been restored and is live again.`
+          : isApprove
+            ? `Your tournament "${tournament.title}" was approved and is now live.`
+            : `Your tournament "${tournament.title}" was not approved${parsed.note ? `: ${parsed.note}` : '.'}`;
+
     await prisma.notification.create({
       data: {
         userId: tournament.organizerId,
         type: NotificationType.GENERAL,
-        title: isApprove ? 'Tournament Approved!' : 'Tournament Moderation Update',
-        message: isApprove
-          ? `Your tournament "${tournament.title}" was approved and is now live.`
-          : `Your tournament "${tournament.title}" was not approved${parsed.note ? `: ${parsed.note}` : '.'}`,
+        title: titleText,
+        message: messageText,
         link: '/organizer/events',
       },
     });

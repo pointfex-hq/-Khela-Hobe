@@ -39,6 +39,15 @@ export async function POST(
         },
       });
 
+      await tx.matchApplication.updateMany({
+        where: {
+          matchId: id,
+          userId: session.userId,
+          status: { in: ['APPROVED', 'PENDING'] },
+        },
+        data: { status: 'WITHDRAWN' },
+      });
+
       const match = await tx.match.findUnique({ where: { id } });
       if (match && match.status === MatchStatus.FULL) {
         const remainingConfirmed = await tx.matchParticipant.count({

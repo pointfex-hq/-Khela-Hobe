@@ -1,16 +1,19 @@
 import React, { useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faLocationCrosshairs, faShieldHalved } from '@fortawesome/free-solid-svg-icons';
+import { faLocationCrosshairs, faLocationDot } from '@fortawesome/free-solid-svg-icons';
 import { matchService } from '../../services/endpoints/matchService';
 import { useAppStore } from '../../store/useAppStore';
 import { useAuth } from '../../hooks/useAuth';
-import { isUserEligibleForMatch } from '../../utils/matchEligibility';
+import { isUserEligibleForMatch, needsProfileZoneCompletion } from '../../utils/matchEligibility';
+import { ROUTES } from '../../constants/routes';
 import MapView from '../../components/common/MapView';
 import Button from '../../components/common/Button';
 import toast from 'react-hot-toast';
 
 export const PlayerMapView = () => {
   const { user } = useAuth();
+  const showZonePrompt = needsProfileZoneCompletion(user);
   const rawMatches = useAppStore((s) => s.matches);
   const fetchMatches = useAppStore((s) => s.fetchMatches);
   const detectUserLocation = useAppStore((s) => s.detectUserLocation);
@@ -64,6 +67,28 @@ export const PlayerMapView = () => {
           Search This Area
         </Button>
       </div>
+
+      {/* New User Zone / Profile Prompt */}
+      {showZonePrompt && (
+        <div className="p-3.5 sm:p-4 rounded-lg bg-amber-500/10 border border-amber-600/35 dark:bg-warning/10 dark:border-warning/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 text-xs">
+            <FontAwesomeIcon icon={faLocationDot} className="text-warning text-sm mt-0.5 shrink-0" />
+            <div>
+              <p className="font-headline font-bold text-light-on-surface dark:text-dark-on-surface">
+                Set your home zone &amp; profile details to view nearest matches
+              </p>
+              <p className="font-body text-light-muted dark:text-dark-muted mt-0.5">
+                Update your Area/Zone, City, Gender, and Date of Birth for accurate nearest-match filtering.
+              </p>
+            </div>
+          </div>
+          <Link to={ROUTES.PLAYER_PROFILE_EDIT} className="shrink-0">
+            <Button variant="primary" size="sm">
+              Update Profile
+            </Button>
+          </Link>
+        </div>
+      )}
 
       {/* Map Viewport and Selected Match Preview */}
       <MapView

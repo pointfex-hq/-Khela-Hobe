@@ -1,5 +1,6 @@
 import apiClient from '../api/apiClient';
 import { unwrapEnvelope, normalizeApplication } from '../../utils/dtoMappers';
+import { useAppStore } from '../../store/useAppStore';
 
 export const applicationService = {
   getMyApplications: async (status = 'all', params = {}) => {
@@ -25,6 +26,12 @@ export const applicationService = {
     const message = (payload.message ?? payload.playerNote ?? '').slice(0, 1000);
     const response = await apiClient.post(`/matches/${matchId}/apply`, { message });
     const app = normalizeApplication(unwrapEnvelope(response));
+    useAppStore.getState().updateMatchJoinStateInCache(matchId, {
+      viewerHasJoined: false,
+      viewerHasApplied: true,
+      viewerJoinState: 'APPLIED',
+    });
+    await useAppStore.getState().invalidateMatches({ refetch: true });
     return {
       success: true,
       data: app,
@@ -32,8 +39,16 @@ export const applicationService = {
     };
   },
 
-  withdrawApplication: async (applicationId) => {
+  withdrawApplication: async (applicationId, matchId = null) => {
     await apiClient.delete(`/applications/${applicationId}`);
+    if (matchId) {
+      useAppStore.getState().updateMatchJoinStateInCache(matchId, {
+        viewerHasJoined: false,
+        viewerHasApplied: false,
+        viewerJoinState: 'NONE',
+      });
+    }
+    await useAppStore.getState().invalidateMatches({ refetch: true });
     return { success: true, message: 'Application withdrawn successfully.' };
   },
 
@@ -58,6 +73,7 @@ export const applicationService = {
       `/matches/${matchId}/applications/${applicationId}/review`,
       { status, reviewNote: reviewNote ? reviewNote.slice(0, 1000) : undefined }
     );
+    await useAppStore.getState().invalidateMatches({ refetch: true });
     return {
       success: true,
       data: normalizeApplication(unwrapEnvelope(response)),

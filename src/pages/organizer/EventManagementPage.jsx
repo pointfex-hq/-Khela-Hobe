@@ -94,6 +94,7 @@ export const EventManagementPage = () => {
           { key: 'PENDING_APPROVAL', label: 'Pending Admin' },
           { key: 'REJECTED', label: 'Needs Changes' },
           { key: 'COMPLETED', label: 'Completed' },
+          { key: 'ARCHIVED', label: 'Archived' },
         ].map((tab) => (
           <button
             key={tab.key}
@@ -207,6 +208,25 @@ export const EventManagementPage = () => {
                     <FontAwesomeIcon icon={faPenToSquare} className="text-xs text-light-muted dark:text-dark-muted" />
                     <span>Edit</span>
                   </Link>
+
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        const isArch = String(evt.status || '').toUpperCase() === 'ARCHIVED';
+                        const res = isArch
+                          ? await eventService.restoreEvent(evt.id)
+                          : await eventService.archiveEvent(evt.id);
+                        toastService.success(res.message);
+                        loadEvents(page);
+                      } catch (err) {
+                        toastService.error(err?.message || 'Failed to update tournament archive state.');
+                      }
+                    }}
+                    className="shrink-0 px-3.5 py-2 rounded-md border border-light-border dark:border-dark-border font-label text-label-md text-light-muted dark:text-dark-muted hover:border-warning hover:text-warning transition-colors"
+                  >
+                    {String(evt.status || '').toUpperCase() === 'ARCHIVED' ? 'Restore' : 'Archive'}
+                  </button>
                 </div>
               </article>
             );

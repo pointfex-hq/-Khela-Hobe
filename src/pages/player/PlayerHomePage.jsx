@@ -22,6 +22,7 @@ import { useAppStore } from '../../store/useAppStore';
 import { haversineDistanceKm } from '../../utils/formatters';
 import {
   isUserEligibleForMatch,
+  needsProfileZoneCompletion,
   formatMatchGenderLabel,
   formatMatchAgeLabel,
 } from '../../utils/matchEligibility';
@@ -37,7 +38,16 @@ export const PlayerHomePage = () => {
   const loading = useAppStore((s) => s.matchesLoading);
   const userLocation = useAppStore((s) => s.userLocation);
   const detectUserLocation = useAppStore((s) => s.detectUserLocation);
+  const storeStats = useAppStore((s) => s.playerStats);
+  const fetchPlayerStats = useAppStore((s) => s.fetchPlayerStats);
   const [schedule, setSchedule] = useState([]);
+  const playerStats = storeStats || {
+    matchesPlayed: 0,
+    matchesOrganized: 0,
+    showUpRate: 100,
+    upcomingCount: 0,
+  };
+  const showZonePrompt = needsProfileZoneCompletion(user);
 
   const sportsPills = ['All Sports', 'Football', 'Badminton', 'Cricket', 'Basketball'];
 
@@ -48,7 +58,10 @@ export const PlayerHomePage = () => {
       .getPlayerUpcomingSchedule(user?.id)
       .then((res) => setSchedule(res.data || []))
       .catch(() => {});
-  }, [fetchMatches, detectUserLocation, user?.id, user?.gender, user?.age]);
+    if (user?.id) {
+      fetchPlayerStats(user.id).catch(() => {});
+    }
+  }, [fetchMatches, detectUserLocation, fetchPlayerStats, user?.id, user?.gender, user?.age]);
 
   // Filter by profile eligibility & prioritize nearest user location in-memory
   const matches = useMemo(() => {
@@ -125,6 +138,64 @@ export const PlayerHomePage = () => {
             </Button>
           </Link>
         )}
+      </section>
+
+      {/* New User Profile & Zone Completion Notice */}
+      {showZonePrompt && (
+        <section className="rounded-lg bg-amber-500/10 border border-amber-600/35 dark:bg-warning/10 dark:border-warning/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <FontAwesomeIcon icon={faLocationDot} className="text-warning text-base mt-0.5 shrink-0" />
+            <div>
+              <h2 className="font-headline text-sm font-bold text-light-on-surface dark:text-dark-on-surface">
+                Update your profile to see matches in your zone &amp; nearest matches
+              </h2>
+              <p className="font-body text-xs text-light-muted dark:text-dark-muted mt-0.5">
+                Add your home Area/Zone, City, Gender, and Date of Birth so we can prioritize nearby games and age/gender-compatible fixtures.
+              </p>
+            </div>
+          </div>
+          <Link to={ROUTES.PLAYER_PROFILE_EDIT} className="shrink-0">
+            <Button variant="primary" size="sm">
+              Complete Profile
+            </Button>
+          </Link>
+        </section>
+      )}
+
+      {/* Live Player Analytics Strip */}
+      <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="p-3.5 rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border">
+          <span className="font-label text-[11px] uppercase tracking-wider text-light-muted dark:text-dark-muted block">
+            Matches Played
+          </span>
+          <span className="font-headline text-xl font-bold tabular-nums text-primary">
+            {playerStats.matchesPlayed ?? 0}
+          </span>
+        </div>
+        <div className="p-3.5 rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border">
+          <span className="font-label text-[11px] uppercase tracking-wider text-light-muted dark:text-dark-muted block">
+            Show-Up Score
+          </span>
+          <span className="font-headline text-xl font-bold tabular-nums text-success">
+            {playerStats.showUpRate ?? 100}%
+          </span>
+        </div>
+        <div className="p-3.5 rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border">
+          <span className="font-label text-[11px] uppercase tracking-wider text-light-muted dark:text-dark-muted block">
+            Upcoming Games
+          </span>
+          <span className="font-headline text-xl font-bold tabular-nums">
+            {playerStats.upcomingCount ?? schedule.length}
+          </span>
+        </div>
+        <div className="p-3.5 rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border">
+          <span className="font-label text-[11px] uppercase tracking-wider text-light-muted dark:text-dark-muted block">
+            Hosted Matches
+          </span>
+          <span className="font-headline text-xl font-bold tabular-nums text-secondary">
+            {playerStats.matchesOrganized ?? 0}
+          </span>
+        </div>
       </section>
 
       {/* Sport Filter Pills (Reference lines 320-326) */}
@@ -243,7 +314,15 @@ export const PlayerHomePage = () => {
                     </span>
                   </div>
 
-                  {isFull ? (
+                  {match.viewerHasJoined ? (
+                    <Button variant="secondary" size="sm" disabled icon={faCheck}>
+                      Joined
+                    </Button>
+                  ) : match.viewerHasApplied ? (
+                    <Button variant="tertiary" size="sm" disabled>
+                      Applied
+                    </Button>
+                  ) : isFull ? (
                     <Link to={`/matches/${match.id}`}>
                       <Button variant="tertiary" size="sm">
                         View Details
@@ -331,7 +410,15 @@ export const PlayerHomePage = () => {
               Help Complete Local Matches
             </h2>
             <p className="font-body text-body-md text-light-muted dark:text-dark-muted">
-              2 matches near Gazipur still need shuttlecocks or match bibs. Pledge gear when you join and earn athlete reputation points.
+              {(() => {
+                const gearMatches = matches.filter((m) =>
+                  Array.isArray(m.equipment) && m.equipment.some((eq) => (eq.remaining ?? eq.required ?? 0) > 0)
+                ).length;
+                const zoneLabel = user?.area || user?.city || 'your zone';
+                return gearMatches > 0
+                  ? `${gearMatches} active match${gearMatches === 1 ? '' : 'es'} near ${zoneLabel} need shared gear like balls, shuttlecocks, or bibs. Pledge equipment when joining to earn reliability points.`
+                  : `Check matches near ${zoneLabel} to pledge spare balls, shuttlecocks, or bibs when teams need extra gear.`;
+              })()}
             </p>
           </div>
 

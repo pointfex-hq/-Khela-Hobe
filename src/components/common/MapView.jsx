@@ -857,9 +857,17 @@ export const MapView = ({
                     View Details
                   </Button>
                 </Link>
-                {selectedMatch.joinMode !== 'Match Full' && (
+                {selectedMatch.viewerHasJoined ? (
+                  <Button variant="secondary" size="md" disabled>
+                    Joined
+                  </Button>
+                ) : selectedMatch.viewerHasApplied ? (
+                  <Button variant="tertiary" size="md" disabled>
+                    Applied
+                  </Button>
+                ) : selectedMatch.joinMode !== 'Match Full' && (
                   <Button
-                    variant="primary"
+                    variant={selectedMatch.joinMode === 'Approval Required' ? 'secondary' : 'primary'}
                     size="md"
                     onClick={(e) => {
                       if (e) e.preventDefault();
@@ -868,7 +876,7 @@ export const MapView = ({
                     icon={faArrowRight}
                     iconPosition="right"
                   >
-                    Join
+                    {selectedMatch.joinMode === 'Approval Required' ? 'Apply' : 'Join Match'}
                   </Button>
                 )}
               </div>

@@ -36,7 +36,7 @@ export const guardianService = {
         pendingRequests: pendingChildren,
         recentAlerts: alerts.slice(0, 4),
         privacyNotice:
-          'Only verified guardian relationships can view linked child activity. A Safety ID initiates linking and is never an authorization credential on its own.',
+          'Only verified guardian relationships can view linked child activity. A User ID initiates linking and is never an authorization credential on its own.',
       },
     };
   },

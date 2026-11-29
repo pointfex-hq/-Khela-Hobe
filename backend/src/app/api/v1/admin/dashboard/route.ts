@@ -24,11 +24,13 @@ export async function GET(request: NextRequest) {
       pendingReports,
       roleGroups,
       recentActions,
+      recentMatchDates,
+      recentUserDates,
     ] = await Promise.all([
       prisma.user.count(),
       prisma.user.count({ where: { status: 'ACTIVE' } }),
       prisma.user.count({ where: { createdAt: { gte: sevenDaysAgo } } }),
-      prisma.match.count(),
+      prisma.match.count({ where: { status: { notIn: ['DRAFT', 'ARCHIVED'] } } }),
       prisma.match.count({ where: { status: { in: ['OPEN', 'FULL', 'IN_PROGRESS'] } } }),
       prisma.report.count({ where: { status: { in: ['PENDING', 'UNDER_REVIEW'] } } }),
       prisma.userRoleAssignment.groupBy({
@@ -39,7 +41,34 @@ export async function GET(request: NextRequest) {
         orderBy: { createdAt: 'desc' },
         take: 10,
       }),
+      prisma.match.findMany({
+        where: { createdAt: { gte: sevenDaysAgo } },
+        select: { createdAt: true },
+      }),
+      prisma.user.findMany({
+        where: { createdAt: { gte: sevenDaysAgo } },
+        select: { createdAt: true },
+      }),
     ]);
+
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const activityMap = new Map<string, { day: string; matches: number; users: number }>();
+    for (let i = 6; i >= 0; i -= 1) {
+      const d = new Date(Date.now() - i * 24 * 60 * 60 * 1000);
+      activityMap.set(d.toISOString().slice(0, 10), {
+        day: dayNames[d.getDay()],
+        matches: 0,
+        users: 0,
+      });
+    }
+    for (const m of recentMatchDates) {
+      const bucket = activityMap.get(m.createdAt.toISOString().slice(0, 10));
+      if (bucket) bucket.matches += 1;
+    }
+    for (const u of recentUserDates) {
+      const bucket = activityMap.get(u.createdAt.toISOString().slice(0, 10));
+      if (bucket) bucket.users += 1;
+    }
 
     const baseUsers = Math.max(1, totalUsers - recentUsers);
     const weeklyGrowthRate = totalUsers === 0 ? 0 : Number(((recentUsers / baseUsers) * 100).toFixed(1));
@@ -57,6 +86,7 @@ export async function GET(request: NextRequest) {
       pendingReports,
       reportedMatches: pendingReports,
       weeklyGrowthRate,
+      weeklyActivity: Array.from(activityMap.values()),
       roleDistribution: roleGroups.map((g) => ({
         role: g.role,
         count: g._count.role,

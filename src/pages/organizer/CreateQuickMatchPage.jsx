@@ -26,6 +26,7 @@ import {
 } from '../../utils/matchEligibility';
 import { toastService } from '../../components/feedback/toastService';
 import LocationPickerMap from '../../components/common/LocationPickerMap';
+import ConfirmationDialog from '../../components/feedback/ConfirmationDialog';
 import { ROUTES } from '../../constants/routes';
 
 export const CreateQuickMatchPage = ({ isEdit = false }) => {
@@ -35,6 +36,8 @@ export const CreateQuickMatchPage = ({ isEdit = false }) => {
   const [loading, setLoading] = useState(false);
   const [fetchLoading, setFetchLoading] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deletingMatch, setDeletingMatch] = useState(false);
   const [coverImageUrl, setCoverImageUrl] = useState('');
   const [pinnedLat, setPinnedLat] = useState(23.8103);
   const [pinnedLng, setPinnedLng] = useState(90.4125);
@@ -164,8 +167,8 @@ export const CreateQuickMatchPage = ({ isEdit = false }) => {
   const handleCoverUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      toastService.error('Cover image must be 5 MB or smaller.');
+    if (file.size > 10 * 1024 * 1024) {
+      toastService.error('Cover image must be 10 MB or smaller.');
       return;
     }
     setUploadingCover(true);
@@ -257,6 +260,8 @@ export const CreateQuickMatchPage = ({ isEdit = false }) => {
       feeAmount: parsedFee,
       equipmentFee: parsedEquipmentFee,
       allowOnlinePayment: isFullOrganizer ? Boolean(data.allowOnlinePayment) : false,
+      status: isDraft ? 'DRAFT' : 'OPEN',
+      isDraft: Boolean(isDraft),
       ...(coverImageUrl ? { coverImageUrl } : {}),
       equipment: equipmentList.map((eq) => ({
         ...(eq.dbId ? { id: eq.dbId } : {}),
@@ -268,17 +273,34 @@ export const CreateQuickMatchPage = ({ isEdit = false }) => {
     try {
       if (matchId) {
         await matchService.updateMatch(matchId, payload);
-        toastService.success('Match updated successfully!');
+        toastService.success(isDraft ? 'Draft match updated!' : 'Match updated & live!');
         navigate(`${ROUTES.ORGANIZER_MATCH_MANAGEMENT.replace(':matchId', matchId)}`);
       } else {
         await matchService.createMatch(payload);
-        toastService.success(isDraft ? 'Match saved!' : 'Match published live!');
+        toastService.success(isDraft ? 'Match saved to Drafts!' : 'Match published live!');
         navigate(ROUTES.ORGANIZER_MATCHES);
       }
     } catch (err) {
       toastService.error(err?.message || 'An error occurred while saving the match.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDeleteMatch = async () => {
+    if (!matchId) return;
+    setDeletingMatch(true);
+    try {
+      const res = await matchService.deleteMatch(matchId);
+      if (res?.success) {
+        toastService.success('Match deleted permanently.');
+        setDeleteConfirmOpen(false);
+        navigate(ROUTES.ORGANIZER_MATCHES);
+      }
+    } catch (err) {
+      toastService.error(err?.message || 'Failed to delete match.');
+    } finally {
+      setDeletingMatch(false);
     }
   };
 
@@ -308,6 +330,17 @@ export const CreateQuickMatchPage = ({ isEdit = false }) => {
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
+          {matchId && (
+            <button
+              type="button"
+              disabled={loading || deletingMatch}
+              onClick={() => setDeleteConfirmOpen(true)}
+              className="shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-md border border-error text-error font-label text-label-md font-semibold transition-colors hover:bg-error hover:text-on-error disabled:opacity-50"
+            >
+              <FontAwesomeIcon icon={faTrashCan} className="text-sm" />
+              <span>Delete Match</span>
+            </button>
+          )}
           <button
             type="button"
             disabled={loading}
@@ -324,7 +357,7 @@ export const CreateQuickMatchPage = ({ isEdit = false }) => {
             className="shrink-0 inline-flex items-center gap-2 px-5 py-2 rounded-md bg-primary text-on-primary font-label text-label-md font-semibold hover:opacity-90 transition-opacity disabled:opacity-50"
           >
             <FontAwesomeIcon icon={faPaperPlane} className="text-sm" />
-            <span>{matchId ? 'Save Changes' : 'Publish Match'}</span>
+            <span>{matchId ? 'Save & Publish' : 'Publish Match'}</span>
           </button>
         </div>
       </header>
@@ -796,6 +829,26 @@ export const CreateQuickMatchPage = ({ isEdit = false }) => {
               )}
             </div>
           </section>
+
+          {matchId && (
+            <section className="rounded-lg bg-error/5 border border-error/40 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h3 className="font-headline text-sm font-bold text-error">Danger Zone — Delete Match</h3>
+                <p className="font-body text-xs text-light-muted dark:text-dark-muted mt-0.5">
+                  Permanently remove this match and notify any enrolled players. This action cannot be undone.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={deletingMatch}
+                onClick={() => setDeleteConfirmOpen(true)}
+                className="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-error text-on-error font-label text-xs font-semibold hover:opacity-90 disabled:opacity-50"
+              >
+                <FontAwesomeIcon icon={faTrashCan} />
+                <span>{deletingMatch ? 'Deleting...' : 'Delete Match'}</span>
+              </button>
+            </section>
+          )}
         </form>
 
         {/* Live Match Preview (4 columns, Sticky Parity) */}
@@ -882,6 +935,18 @@ export const CreateQuickMatchPage = ({ isEdit = false }) => {
           </p>
         </aside>
       </div>
+
+      <ConfirmationDialog
+        isOpen={deleteConfirmOpen}
+        onClose={() => setDeleteConfirmOpen(false)}
+        onConfirm={handleDeleteMatch}
+        isLoading={deletingMatch}
+        title="Delete Match Permanently?"
+        description="Are you sure you want to permanently delete this match? All registered participants will be notified and all match passes will be removed."
+        confirmLabel="Yes, Delete Match"
+        cancelLabel="Keep Match"
+        variant="danger"
+      />
     </div>
   );
 };

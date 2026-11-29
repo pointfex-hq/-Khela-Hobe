@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma';
 import { fail, handleRouteError, ok, parsePagination, toPageResponse } from '@/lib/http';
 import { verifySession } from '@/lib/auth';
 import { toApplicationDto } from '@/lib/mappers';
+import { buildApplicantDetailsMap } from '@/lib/matchPasses';
 
 export async function GET(request: NextRequest) {
   try {
@@ -45,7 +46,8 @@ export async function GET(request: NextRequest) {
       paginate ? prisma.matchApplication.count({ where }) : Promise.resolve(0),
     ]);
 
-    const dtos = applications.map(toApplicationDto);
+    const detailsMap = await buildApplicantDetailsMap(applications.map((a) => a.userId));
+    const dtos = applications.map((a) => toApplicationDto(a, detailsMap.get(a.userId)));
     return ok(paginate ? toPageResponse(dtos, page, size, total) : dtos);
   } catch (error) {
     return handleRouteError(error);

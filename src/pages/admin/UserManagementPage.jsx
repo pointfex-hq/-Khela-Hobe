@@ -54,6 +54,50 @@ export const UserManagementPage = () => {
   const [selectedUser, setSelectedUser] = useState(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
 
+  // Authorize Roles modal
+  const [roleModalUser, setRoleModalUser] = useState(null);
+  const [roleSelection, setRoleSelection] = useState([]);
+  const [savingRoles, setSavingRoles] = useState(false);
+
+  const ALL_PLATFORM_ROLES = [
+    { key: 'PLAYER', label: 'Player', desc: 'Join quick matches, applications & tournaments' },
+    { key: 'ORGANIZER', label: 'Organizer', desc: 'Host matches, events, tickets & earn payouts' },
+    { key: 'GUARDIAN', label: 'Guardian', desc: 'Link & supervise youth player accounts' },
+    { key: 'ADMIN', label: 'Admin', desc: 'Full platform governance, moderation & role control' },
+  ];
+
+  const openRoleModal = (u) => {
+    setRoleModalUser(u);
+    setRoleSelection(Array.isArray(u.roles) && u.roles.length > 0 ? u.roles : ['PLAYER']);
+  };
+
+  const toggleRoleInSelection = (roleKey) => {
+    setRoleSelection((prev) =>
+      prev.includes(roleKey) ? prev.filter((r) => r !== roleKey) : [...prev, roleKey]
+    );
+  };
+
+  const handleSaveRoles = async () => {
+    if (!roleModalUser || roleSelection.length === 0) {
+      toastService.error('Select at least one role for this account.');
+      return;
+    }
+    setSavingRoles(true);
+    try {
+      const res = await userService.updateUserRoles(roleModalUser.id, roleSelection);
+      toastService.success(res.message);
+      setActionNotice(
+        `Updated authorized roles for ${roleModalUser.name}: ${roleSelection.join(', ')}`
+      );
+      setRoleModalUser(null);
+      await fetchUsers(page);
+    } catch (err) {
+      toastService.error(err?.message || 'Failed to update account roles.');
+    } finally {
+      setSavingRoles(false);
+    }
+  };
+
   // Moderation Dialog
   const [dialogState, setDialogState] = useState({
     isOpen: false,
@@ -228,14 +272,41 @@ export const UserManagementPage = () => {
               : 'bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border'
           }`}
         >
-          <span>Organizer Approval Queue</span>
+            <span>Organizer Approval Queue</span>
           {pendingOrganizerCount > 0 && (
             <span className="px-1.5 py-0.5 rounded-full bg-dark-background/20 font-mono text-[10px] font-bold">
               {pendingOrganizerCount}
             </span>
           )}
         </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setViewTab('roles');
+            setSearchParams({ tab: 'roles' });
+          }}
+          className={`px-4 py-2 rounded-md font-label text-xs font-semibold transition-colors flex items-center gap-1.5 ${
+            viewTab === 'roles'
+              ? 'bg-secondary text-on-secondary'
+              : 'bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border'
+          }`}
+        >
+          <FontAwesomeIcon icon={faShieldHalved} className="text-xs" />
+          <span>Authorize Roles</span>
+        </button>
       </div>
+
+      {viewTab === 'roles' && (
+        <div className="rounded-lg bg-light-surface-elevated dark:bg-dark-surface-elevated border border-secondary/30 p-4 flex items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2.5">
+            <FontAwesomeIcon icon={faShieldHalved} className="text-secondary text-base shrink-0" />
+            <p className="font-body text-light-on-surface dark:text-dark-on-surface">
+              <strong>Multi-Role Authorization:</strong> Click <em>Authorize Roles</em> on any account below to grant or revoke Player, Organizer, Guardian, or Admin access simultaneously.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Search Input Bar */}
       <form onSubmit={handleSearchSubmit} className="flex gap-2">
@@ -348,6 +419,15 @@ export const UserManagementPage = () => {
                       >
                         <FontAwesomeIcon icon={faEye} />
                         <span>View</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => openRoleModal(u)}
+                        className="px-2.5 py-1.5 rounded-md border border-secondary text-secondary font-label text-xs font-semibold flex items-center gap-1.5"
+                      >
+                        <FontAwesomeIcon icon={faShieldHalved} />
+                        <span>Authorize Roles</span>
                       </button>
 
                       {u.organizerApprovalStatus === 'PENDING' && (
@@ -519,6 +599,14 @@ export const UserManagementPage = () => {
                             aria-label="View user profile"
                           >
                             <FontAwesomeIcon icon={faEye} />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => openRoleModal(u)}
+                            className="px-2.5 py-1 rounded-md border border-secondary text-secondary font-label text-xs font-semibold hover:bg-secondary hover:text-on-secondary transition-colors whitespace-nowrap"
+                          >
+                            Authorize Roles
                           </button>
 
                           {u.organizerApprovalStatus === 'PENDING' && (
@@ -739,6 +827,62 @@ export const UserManagementPage = () => {
               </Button>
               <Button variant="outline" size="sm" onClick={() => setIsDetailModalOpen(false)}>
                 Close
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Authorize Roles Modal */}
+      {roleModalUser && (
+        <Modal
+          isOpen={Boolean(roleModalUser)}
+          onClose={() => setRoleModalUser(null)}
+          title={`Authorize Roles: ${roleModalUser.name}`}
+          maxWidth="max-w-md"
+        >
+          <div className="flex flex-col gap-4 py-2">
+            <p className="font-body text-xs text-light-muted dark:text-dark-muted">
+              Select one or more access roles for <strong>{roleModalUser.email}</strong>. Multiple roles can remain active simultaneously on the same account.
+            </p>
+
+            <div className="flex flex-col gap-2.5">
+              {ALL_PLATFORM_ROLES.map((item) => {
+                const checked = roleSelection.includes(item.key);
+                return (
+                  <label
+                    key={item.key}
+                    className={`p-3 rounded-lg border cursor-pointer flex items-start justify-between gap-3 transition-colors ${
+                      checked
+                        ? 'bg-primary/10 border-primary'
+                        : 'bg-light-background dark:bg-dark-background border-light-border dark:border-dark-border hover:border-light-muted'
+                    }`}
+                  >
+                    <div>
+                      <p className="font-label text-xs font-bold text-light-on-surface dark:text-dark-on-surface">
+                        {item.label} ({item.key})
+                      </p>
+                      <p className="font-body text-[11px] text-light-muted dark:text-dark-muted mt-0.5">
+                        {item.desc}
+                      </p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleRoleInSelection(item.key)}
+                      className="mt-1 h-4 w-4 rounded accent-secondary"
+                    />
+                  </label>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-light-border dark:border-dark-border">
+              <Button variant="outline" size="sm" onClick={() => setRoleModalUser(null)} disabled={savingRoles}>
+                Cancel
+              </Button>
+              <Button variant="primary" size="sm" isLoading={savingRoles} onClick={handleSaveRoles}>
+                Save Authorized Roles
               </Button>
             </div>
           </div>

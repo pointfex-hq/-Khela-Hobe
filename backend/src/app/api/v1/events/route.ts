@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { NotificationType, TournamentStatus } from '@prisma/client';
+import { NotificationType, TournamentStatus, MatchGenderRestriction } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { fail, handleRouteError, ok, parsePagination, toPageResponse } from '@/lib/http';
 import { verifySession, isOrganizerVerifiedForCreation } from '@/lib/auth';
@@ -36,6 +36,9 @@ const createTournamentSchema = z.object({
   entryFee: z.number().min(0).max(200000).optional().default(0),
   paymentMode: z.enum(['OPEN_FREE', 'ONLINE_REQUIRED', 'OPTIONAL_VENUE']).optional().default('OPTIONAL_VENUE'),
   requireTeamApproval: z.boolean().optional().default(true),
+  genderRestriction: z.enum(['ALL', 'BOYS_ONLY', 'GIRLS_ONLY']).optional().default('ALL'),
+  minAge: z.number().int().min(0).max(99).optional().default(0),
+  maxAge: z.number().int().min(5).max(99).optional().default(99),
   spectatorMode: z.enum(['NONE', 'OPEN_FREE', 'LIMITED_TICKETS']).optional().default('OPEN_FREE'),
   spectatorCapacity: z.number().int().min(0).max(50000).optional().default(0),
   ticketPrice: z.number().min(0).max(50000).optional().default(0),
@@ -152,6 +155,9 @@ export async function POST(request: NextRequest) {
     if (!startDate) {
       return fail('VALIDATION_ERROR', 'Start date is required', 400);
     }
+    if ((parsed.minAge ?? 0) > (parsed.maxAge ?? 99)) {
+      return fail('VALIDATION_ERROR', 'Minimum age cannot exceed maximum age', 400);
+    }
 
     const isAdmin = session.roles.includes('ADMIN');
     const finalEntryFee = parsed.paymentMode === 'OPEN_FREE' ? 0 : parsed.entryFee ?? 0;
@@ -184,6 +190,9 @@ export async function POST(request: NextRequest) {
         entryFee: finalEntryFee,
         paymentMode: parsed.paymentMode,
         requireTeamApproval: parsed.requireTeamApproval,
+        genderRestriction: (parsed.genderRestriction || 'ALL') as MatchGenderRestriction,
+        minAge: parsed.minAge ?? 0,
+        maxAge: parsed.maxAge ?? 99,
         spectatorMode: parsed.spectatorMode,
         spectatorCapacity:
           parsed.spectatorMode === 'LIMITED_TICKETS' ? parsed.spectatorCapacity ?? 100 : 0,

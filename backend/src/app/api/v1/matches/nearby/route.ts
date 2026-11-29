@@ -43,7 +43,15 @@ export async function GET(request: NextRequest) {
         sport: true,
         organizer: { select: { id: true, fullName: true, profileImageUrl: true } },
         venue: true,
-        participants: { select: { status: true } },
+        participants: { where: { leftAt: null }, select: { userId: true, status: true, leftAt: true } },
+        ...(session?.userId
+          ? {
+              applications: {
+                where: { userId: session.userId },
+                select: { id: true, userId: true, status: true },
+              },
+            }
+          : {}),
         equipmentRequirements: {
           orderBy: { createdAt: 'asc' },
           include: {
@@ -63,7 +71,7 @@ export async function GET(request: NextRequest) {
       .filter((entry) => Number.isNaN(lat) || Number.isNaN(lng) || entry.distanceKm <= radiusKm)
       .sort((a, b) => a.distanceKm - b.distanceKm)
       .map((entry) => ({
-        ...toMatchDto(entry.match),
+        ...toMatchDto(entry.match, session?.userId),
         distanceKm: Number(entry.distanceKm.toFixed(2)),
       }));
 

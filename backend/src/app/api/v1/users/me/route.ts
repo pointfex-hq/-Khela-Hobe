@@ -32,6 +32,13 @@ const updateMeSchema = z.object({
     .optional(),
   parentalControlEnabled: z.boolean().optional(),
   quickMatchHostEnabled: z.boolean().optional(),
+  weeklyAvailability: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
+  privacy: z
+    .object({
+      showGeneralAreaOnly: z.boolean().optional(),
+      hidePhoneUntilAccepted: z.boolean().optional(),
+    })
+    .optional(),
   sportsPreferences: z.array(sportPrefSchema).optional(),
 });
 
@@ -160,12 +167,11 @@ export async function PATCH(request: NextRequest) {
     const validDob = dob && !Number.isNaN(dob.getTime()) ? dob : undefined;
     const normalizedGender =
       parsed.gender !== undefined ? normalizeGender(parsed.gender) : undefined;
-    const computedAge =
-      parsed.age !== undefined
+    const computedAge = validDob
+      ? computeAgeFromDob(validDob)
+      : parsed.age !== undefined
         ? parsed.age
-        : validDob
-          ? computeAgeFromDob(validDob)
-          : undefined;
+        : undefined;
 
     if (user.playerProfile) {
       await prisma.playerProfile.update({
@@ -181,6 +187,15 @@ export async function PATCH(request: NextRequest) {
           ...(validDob ? { dateOfBirth: validDob } : {}),
           ...(computedAge !== undefined ? { age: computedAge } : {}),
           ...(normalizedGender !== undefined ? { gender: normalizedGender } : {}),
+          ...(parsed.weeklyAvailability !== undefined
+            ? { weeklyAvailability: parsed.weeklyAvailability }
+            : {}),
+          ...(parsed.privacy?.showGeneralAreaOnly !== undefined
+            ? { showGeneralAreaOnly: parsed.privacy.showGeneralAreaOnly }
+            : {}),
+          ...(parsed.privacy?.hidePhoneUntilAccepted !== undefined
+            ? { hidePhoneUntilAccepted: parsed.privacy.hidePhoneUntilAccepted }
+            : {}),
         },
       });
     } else {
@@ -195,6 +210,15 @@ export async function PATCH(request: NextRequest) {
           ...(validDob ? { dateOfBirth: validDob } : {}),
           ...(computedAge !== undefined ? { age: computedAge } : {}),
           ...(normalizedGender !== undefined ? { gender: normalizedGender } : {}),
+          ...(parsed.weeklyAvailability !== undefined
+            ? { weeklyAvailability: parsed.weeklyAvailability }
+            : {}),
+          ...(parsed.privacy?.showGeneralAreaOnly !== undefined
+            ? { showGeneralAreaOnly: parsed.privacy.showGeneralAreaOnly }
+            : {}),
+          ...(parsed.privacy?.hidePhoneUntilAccepted !== undefined
+            ? { hidePhoneUntilAccepted: parsed.privacy.hidePhoneUntilAccepted }
+            : {}),
           safetyProfile: {
             create: { safetyId: `KH-${user.id.slice(-8).toUpperCase()}` },
           },
