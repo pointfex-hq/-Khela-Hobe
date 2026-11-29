@@ -17,7 +17,7 @@ function isAllowedOrigin(origin: string | null): string {
 
   if (
     allowed.has(origin) ||
-    /^https:\/\/[a-zA-Z0-9-]+\.(vercel\.app|netlify\.app|onrender\.com)$/.test(origin)
+    /^https:\/\/[a-zA-Z0-9.-]+\.(vercel\.app|netlify\.app|onrender\.com)$/.test(origin)
   ) {
     return origin;
   }
@@ -30,6 +30,7 @@ function buildCorsHeaders(origin: string | null) {
     'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, Accept',
     'Access-Control-Max-Age': '86400',
+    Vary: 'Origin',
   };
 }
 

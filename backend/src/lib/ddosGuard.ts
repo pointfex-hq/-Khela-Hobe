@@ -145,7 +145,11 @@ export function checkDdosAndRateLimit(ip: string, pathname: string): DdosCheckRe
     };
   }
 
-  // Skip aggregate rate counting only if IP is completely unidentifiable loopback during local SSR calls
+  // Only rate-limit identifiable client IPs; never share one bucket for 'unknown' proxy headers
+  if (!ip || ip === 'unknown' || ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1') {
+    return { allowed: true };
+  }
+
   const state: IpWindowState = ipWindows.get(ip) ?? {
     burstCount: 0,
     burstResetAt: now + BURST_WINDOW_MS,
