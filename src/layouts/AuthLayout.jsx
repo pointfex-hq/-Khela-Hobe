@@ -1,4 +1,5 @@
 import React from 'react';
+import FooterCredit from '../components/layout/FooterCredit';
 import { Outlet, Link } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faFutbol, faArrowLeft } from '@fortawesome/free-solid-svg-icons';
@@ -45,8 +46,8 @@ export const AuthLayout = () => {
       </main>
 
       {/* Auth Legal & Platform Footer */}
-      <footer className="py-6 text-center font-body text-xs text-light-muted dark:text-dark-muted">
-        <p>© 2026 Khela Hobe. Recreational Sports Network Bangladesh. All rights reserved.</p>
+      <footer className="py-6 text-center">
+        <FooterCredit />
       </footer>
     </div>
   );
