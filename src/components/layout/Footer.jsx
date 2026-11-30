@@ -1,4 +1,5 @@
 import React from 'react';
+import FooterCredit from './FooterCredit';
 import { Link } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faFutbol, faShieldHalved, faLocationDot, faEnvelope } from '@fortawesome/free-solid-svg-icons';
@@ -159,8 +160,8 @@ export const Footer = () => {
 
       {/* Bottom Bar */}
       <div className="border-t border-light-border dark:border-dark-border py-6 px-6">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 font-body text-xs text-light-muted dark:text-dark-muted">
-          <p>© 2026 Khela Hobe Bangladesh. All rights reserved.</p>
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-center font-body text-xs text-light-muted dark:text-dark-muted">
+          <FooterCredit />
           <div className="flex items-center gap-6">
             <Link to={ROUTES.PRIVACY} className="hover:underline">Privacy Policy</Link>
             <Link to={ROUTES.TERMS} className="hover:underline">Terms of Service</Link>
