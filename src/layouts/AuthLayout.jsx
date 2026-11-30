@@ -1,7 +1,7 @@
 import React from 'react';
 import { Outlet, Link } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faFutbol, faArrowLeft } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft } from '@fortawesome/free-solid-svg-icons';
 import ThemeToggle from '../components/common/ThemeToggle';
 import { ROUTES } from '../constants/routes';
 
@@ -30,9 +30,7 @@ export const AuthLayout = () => {
           to={ROUTES.HOME}
           className="flex items-center justify-center gap-2.5 mb-6 group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
         >
-          <span className="w-10 h-10 rounded-md bg-primary text-on-primary flex items-center justify-center font-bold shadow-sm group-hover:scale-105 transition-transform">
-            <FontAwesomeIcon icon={faFutbol} className="text-xl" />
-          </span>
+          <img src="/khela-hobe.svg" alt="" className="w-10 h-10 shrink-0 group-hover:scale-105 transition-transform" />
           <span className="font-headline text-headline-md font-bold tracking-tight text-light-on-background dark:text-dark-on-background">
             Khela Hobe
           </span>

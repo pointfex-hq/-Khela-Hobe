@@ -7,7 +7,6 @@ import {
   faPlus,
   faTicket,
   faUser,
-  faFutbol,
   faBars,
 } from '@fortawesome/free-solid-svg-icons';
 import { ROUTES } from '../../constants/routes';
@@ -41,9 +40,7 @@ export const MobileNavigation = ({ onOpenDrawer, className = '' }) => {
       {/* Mobile Top Header */}
       <header className="md:hidden h-14 px-4 bg-light-surface dark:bg-dark-surface border-b border-light-border dark:border-dark-border flex items-center justify-between">
         <Link to={ROUTES.HOME} className="flex items-center gap-2">
-          <span className="w-8 h-8 rounded-md bg-primary text-on-primary flex items-center justify-center font-bold">
-            <FontAwesomeIcon icon={faFutbol} className="text-sm" />
-          </span>
+          <img src="/khela-hobe.svg" alt="" className="w-8 h-8 shrink-0" />
           <span className="font-headline font-bold text-base tracking-tight text-light-on-background dark:text-dark-on-background">
             Khela Hobe
           </span>

@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-  faFutbol,
   faHouse,
   faCompass,
   faMapLocationDot,
@@ -179,9 +178,7 @@ export const Sidebar = ({ isMobileDrawer = false, onNavigate }) => {
         {/* Brand Header (hidden when already shown by mobile drawer shell) */}
         {!isMobileDrawer && (
           <Link to={ROUTES.HOME} onClick={onNavigate} className="flex items-center gap-2.5 px-2 py-1 group">
-            <span className="w-9 h-9 rounded-md bg-primary text-on-primary flex items-center justify-center font-bold shadow-sm group-hover:scale-105 transition-transform">
-              <FontAwesomeIcon icon={faFutbol} className="text-base" />
-            </span>
+            <img src="/khela-hobe.svg" alt="" className="w-9 h-9 shrink-0 group-hover:scale-105 transition-transform" />
             <div className="flex flex-col">
               <span className="font-headline font-bold text-lg tracking-tight text-light-on-background dark:text-dark-on-background">
                 Khela Hobe
