@@ -8,7 +8,7 @@ A modern, high-energy community sports discovery, match organization, tournament
 
 ## Live Deployment & QA Artifacts
 
-- **Production Frontend :** [https://khela-hobe-314p.vercel.app](https://khela-hobe-314p.vercel.app)
+- **Production Frontend :** [https://khelahobe.pointfex.com](https://khelahobe.pointex.com)
 - **Test Cases and Bug Report CSV:** [docs/khela-hobe-test-cases.csv](https://docs.google.com/document/d/1LCAvP_M48ggZja2i6etw4SlTrB-qrLxQCqvF-gEmYy8/edit?usp=sharing)
 
 
