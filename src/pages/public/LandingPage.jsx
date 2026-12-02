@@ -681,9 +681,7 @@ export const LandingPage = () => {
       {/* ========================================================================= */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 w-full pb-8">
         <div className="p-8 sm:p-16 rounded-xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border text-center flex flex-col items-center gap-6 relative overflow-hidden shadow-2xl">
-          <span className="w-16 h-16 rounded-full bg-primary/20 text-primary flex items-center justify-center text-2xl border border-primary/30">
-            <FontAwesomeIcon icon={faFutbol} />
-          </span>
+          <img src="/khela-hobe.svg" alt="Khela Hobe" width="64" height="64" />
 
           <h2 className="heading-3 sm:heading-2 font-headline font-bold text-balance max-w-xl text-light-on-surface dark:text-dark-on-surface">
             Ready to get back on the pitch tonight?
