@@ -10,8 +10,6 @@ import {
   faArrowLeft,
   faFloppyDisk,
   faTrashCan,
-  faShieldHalved,
-  faClock,
   faPhone,
   faStar,
 } from '@fortawesome/free-solid-svg-icons';
@@ -46,15 +44,6 @@ export const PlayerEditProfilePage = () => {
   // Sports list state
   const [sportsList, setSportsList] = useState([]);
   const [selectedSportIdToAdd, setSelectedSportIdToAdd] = useState('');
-
-  // Weekly availability
-  const [availability, setAvailability] = useState([]);
-
-  // Privacy toggles
-  const [privacy, setPrivacy] = useState({
-    showGeneralAreaOnly: true,
-    hidePhoneUntilAccepted: true,
-  });
 
   const {
     register,
@@ -106,11 +95,6 @@ export const PlayerEditProfilePage = () => {
           });
           setAvatarUrl(d.avatar || '');
           setSportsList(d.sportsPreferences || []);
-          setAvailability(Array.isArray(d.weeklyAvailability) ? d.weeklyAvailability : []);
-          setPrivacy(d.privacy || {
-            showGeneralAreaOnly: true,
-            hidePhoneUntilAccepted: true,
-          });
         }
       } catch {
         toastService.error('Failed to load profile for editing.');
@@ -198,13 +182,6 @@ export const PlayerEditProfilePage = () => {
     );
   };
 
-  // Toggle Availability Option
-  const toggleAvailability = (opt) => {
-    setAvailability((prev) =>
-      prev.includes(opt) ? prev.filter((item) => item !== opt) : [...prev, opt]
-    );
-  };
-
   // Save changes
   const onSubmit = async (formData) => {
     setSaving(true);
@@ -223,8 +200,6 @@ export const PlayerEditProfilePage = () => {
         age: dobAge,
         gender: formData.gender || null,
         bio: formData.bio,
-        weeklyAvailability: availability,
-        privacy,
         primarySkillLevel: primarySport?.skillLevel || undefined,
         sportsPreferences: orderedSports.map((sp) => ({
           sportId: sp.sportId,
@@ -262,12 +237,6 @@ export const PlayerEditProfilePage = () => {
     );
   }
 
-  const availabilityOptions = [
-    'Weekdays 6:00 PM – 10:00 PM',
-    'Friday Morning (7:00 AM – 11:00 AM)',
-    'Saturday Afternoon',
-  ];
-
   return (
     <div className="flex flex-col gap-6 max-w-5xl w-full mx-auto">
       {/* Top Header */}
@@ -283,7 +252,7 @@ export const PlayerEditProfilePage = () => {
           <div>
             <h1 className="font-headline text-title-lg font-bold">Edit Athlete Profile</h1>
             <p className="font-body text-body-sm text-light-muted dark:text-dark-muted">
-              Update personal info, sports preferences, and visibility
+              Update your personal information and sports preferences.
             </p>
           </div>
         </div>
@@ -590,86 +559,6 @@ export const PlayerEditProfilePage = () => {
             ))}
             </div>
           )}
-        </section>
-
-        {/* Section 3: Availability & Privacy (Lines 388-427) */}
-        <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Weekly Availability */}
-          <div className="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-6 flex flex-col gap-4">
-            <h2 className="font-headline text-title-lg font-bold">Weekly Availability (BST)</h2>
-            <div className="flex flex-wrap gap-2.5">
-              {availabilityOptions.map((opt) => {
-                const isSelected = availability.includes(opt);
-                return (
-                  <label
-                    key={opt}
-                    onClick={() => toggleAvailability(opt)}
-                    className={`inline-flex items-center gap-2 px-3 py-2 rounded-md border cursor-pointer transition-colors ${
-                      isSelected
-                        ? 'bg-light-surface-elevated dark:bg-dark-surface-elevated border-primary text-light-on-surface dark:text-dark-on-surface font-semibold'
-                        : 'bg-light-background dark:bg-dark-background border-light-border dark:border-dark-border text-light-muted dark:text-dark-muted'
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={isSelected}
-                      readOnly
-                      className="rounded text-primary focus:ring-primary pointer-events-none"
-                    />
-                    <span className="font-label text-label-md">{opt}</span>
-                  </label>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Privacy & Visibility */}
-          <div className="rounded-lg bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-6 flex flex-col gap-4">
-            <h2 className="font-headline text-title-lg font-bold">Privacy &amp; Visibility</h2>
-            <div className="flex flex-col gap-3">
-              <label
-                onClick={() =>
-                  setPrivacy((p) => ({ ...p, showGeneralAreaOnly: !p.showGeneralAreaOnly }))
-                }
-                className="flex items-start justify-between gap-4 cursor-pointer p-2 rounded hover:bg-light-surface-elevated dark:hover:bg-dark-surface-elevated transition-colors"
-              >
-                <div>
-                  <p className="font-label text-label-md font-semibold">Show general area only</p>
-                  <p className="font-body text-body-sm text-light-muted dark:text-dark-muted">
-                    Display district/thana on your public player card.
-                  </p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={privacy.showGeneralAreaOnly}
-                  readOnly
-                  className="mt-1 rounded text-primary focus:ring-primary pointer-events-none"
-                />
-              </label>
-
-              <label
-                onClick={() =>
-                  setPrivacy((p) => ({ ...p, hidePhoneUntilAccepted: !p.hidePhoneUntilAccepted }))
-                }
-                className="flex items-start justify-between gap-4 cursor-pointer p-2 rounded hover:bg-light-surface-elevated dark:hover:bg-dark-surface-elevated transition-colors"
-              >
-                <div>
-                  <p className="font-label text-label-md font-semibold">
-                    Hide phone number until match accepted
-                  </p>
-                  <p className="font-body text-body-sm text-light-muted dark:text-dark-muted">
-                    Only confirmed match organizers can see your contact.
-                  </p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={privacy.hidePhoneUntilAccepted}
-                  readOnly
-                  className="mt-1 rounded text-primary focus:ring-primary pointer-events-none"
-                />
-              </label>
-            </div>
-          </div>
         </section>
 
         {/* Action Buttons */}
