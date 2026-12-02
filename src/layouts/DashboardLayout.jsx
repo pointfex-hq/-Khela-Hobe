@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import FooterCredit from '../components/layout/FooterCredit';
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
@@ -204,7 +205,7 @@ export const DashboardLayout = () => {
         </header>
 
         {/* Content Viewport with mobile bottom navigation spacing */}
-        <main className="flex-1 max-w-7xl w-full mx-auto p-3.5 sm:p-6 lg:p-8 pb-24 lg:pb-8 flex flex-col gap-5 sm:gap-6 min-w-0">
+        <main className="flex-1 max-w-7xl w-full mx-auto p-3.5 sm:p-6 lg:p-8 flex flex-col gap-5 sm:gap-6 min-w-0">
           {/* Admin Preview Mode Diagnostic Banner */}
           {role === ROLES.ADMIN && effectiveRole !== ROLES.ADMIN && (
             <div className="rounded-lg bg-primary/10 border border-primary/40 p-3 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
@@ -355,6 +356,10 @@ export const DashboardLayout = () => {
 
           <Outlet />
         </main>
+
+        <footer className="border-t border-light-border dark:border-dark-border pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-5 text-center">
+          <FooterCredit />
+        </footer>
 
         {/* Mobile Bottom Navigation (Persistent across mobile viewports < 1024px) */}
         <nav
