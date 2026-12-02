@@ -2,7 +2,6 @@ import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-  faFutbol,
   faArrowRight,
   faUser,
   faRightFromBracket,
@@ -41,9 +40,7 @@ export const DesktopNavbar = ({
     >
       {/* Brand Logo */}
       <Link to={ROUTES.HOME} className="flex items-center gap-2.5 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-md">
-        <span className="w-9 h-9 rounded-md bg-primary text-on-primary flex items-center justify-center font-bold shadow-sm">
-          <FontAwesomeIcon icon={faFutbol} className="text-base" />
-        </span>
+        <img src="/khela-hobe.svg" alt="" className="w-9 h-9 shrink-0" />
         <span className="font-headline font-bold text-lg tracking-tight text-light-on-background dark:text-dark-on-background">
           Khela Hobe
         </span>

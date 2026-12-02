@@ -2,7 +2,7 @@ import React from 'react';
 import FooterCredit from './FooterCredit';
 import { Link } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faFutbol, faShieldHalved, faLocationDot, faEnvelope } from '@fortawesome/free-solid-svg-icons';
+import { faShieldHalved, faLocationDot, faEnvelope } from '@fortawesome/free-solid-svg-icons';
 import { faFacebookF, faInstagram, faYoutube, faLinkedinIn } from '@fortawesome/free-brands-svg-icons';
 import { ROUTES } from '../../constants/routes';
 
@@ -13,9 +13,7 @@ export const Footer = () => {
         {/* Brand Column */}
         <div className="lg:col-span-2 flex flex-col gap-4">
           <div className="flex items-center gap-3">
-            <span className="w-8 h-8 rounded-md bg-primary text-on-primary flex items-center justify-center font-bold">
-              <FontAwesomeIcon icon={faFutbol} className="text-sm" />
-            </span>
+            <img src="/khela-hobe.svg" alt="" className="w-8 h-8 shrink-0" />
             <span className="font-headline font-bold text-lg text-light-on-background dark:text-dark-on-background">
               Khela Hobe
             </span>

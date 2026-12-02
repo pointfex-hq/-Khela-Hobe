@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
-  <rect width="32" height="32" rx="8" fill="#1B2923"/>
-  <circle cx="16" cy="16" r="10" stroke="#B9F34A" stroke-width="2.5"/>
-  <path d="M16 11L20 14L18.5 19H13.5L12 14L16 11Z" fill="#B9F34A"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img">
+  <title>Khela Hobe</title>
+  <rect width="256" height="256" rx="64" fill="#B9F34A"/>
+  <path fill="#131F00" fill-rule="evenodd" d="M36 182L98 80A66 66 0 1 1 156 181H98L69 210H34L81 150ZM153 73L128 93L137 125L170 127L185 97Z"/>
 </svg>

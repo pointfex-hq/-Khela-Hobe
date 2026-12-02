@@ -116,7 +116,7 @@ export const DashboardLayout = () => {
           <div className="relative z-10 w-72 max-w-[85vw] h-[100dvh] bg-light-surface dark:bg-dark-surface shadow-2xl flex flex-col overflow-y-auto pb-[env(safe-area-inset-bottom,0px)]">
             <div className="p-4 flex items-center justify-between border-b border-light-border dark:border-dark-border sticky top-0 z-10 bg-light-surface dark:bg-dark-surface">
               <span className="font-headline font-bold text-base flex items-center gap-2">
-                <FontAwesomeIcon icon={faFutbol} className="text-primary" />
+                <img src="/khela-hobe.svg" alt="" className="w-6 h-6 shrink-0" />
                 <span>Khela Hobe</span>
               </span>
               <button
@@ -149,7 +149,7 @@ export const DashboardLayout = () => {
                 <FontAwesomeIcon icon={faBars} className="text-sm" />
               </button>
               <Link to={ROUTES.HOME} className="flex items-center gap-1.5 sm:hidden min-w-0">
-                <FontAwesomeIcon icon={faFutbol} className="text-primary text-sm shrink-0" />
+                <img src="/khela-hobe.svg" alt="" className="w-6 h-6 shrink-0" />
                 <span className="font-headline font-bold text-sm truncate">Khela Hobe</span>
               </Link>
             </div>
