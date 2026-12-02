@@ -2,7 +2,7 @@
 
 A modern, high-energy community sports discovery, match organization, tournament ticketing, and guardian oversight platform for Bangladesh, built with **React.js + Vite**, **Tailwind CSS**, **Zustand**, and a **Next.js + Prisma + PostgreSQL + Redis Cloud** REST backend.
 
-> **Live Frontend URL:** [https://khelahobe.pointfex.com](https://khelahobe.pointex.com)
+> **Live Frontend URL:** [https://khelahobe.pointfex.com](https://khelahobe.pointfex.com)
 
 ---
 
