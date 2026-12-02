@@ -2,16 +2,15 @@
 
 A modern, high-energy community sports discovery, match organization, tournament ticketing, and guardian oversight platform for Bangladesh, built with **React.js + Vite**, **Tailwind CSS**, **Zustand**, and a **Next.js + Prisma + PostgreSQL + Redis Cloud** REST backend.
 
-> **Live Frontend URL:** [https://khela-hobe-314p.vercel.app](https://khela-hobe-314p.vercel.app)
+> **Live Frontend URL:** [https://khelahobe.pointfex.com](https://khelahobe.pointex.com)
 
 ---
 
 ## Live Deployment & QA Artifacts
 
-- **Production Frontend (Vercel):** [https://khela-hobe-314p.vercel.app](https://khela-hobe-314p.vercel.app)
-- **QA Suite (Google Sheets Importable Workbook):** [docs/Khela_Hobe_QA_Suite.xlsx](docs/Khela_Hobe_QA_Suite.xlsx)
-- **Test Cases CSV:** [docs/khela-hobe-test-cases.csv](docs/khela-hobe-test-cases.csv)
-- **Bug Report & Solved Bugs CSV:** [docs/khela-hobe-bug-report.csv](docs/khela-hobe-bug-report.csv)
+- **Production Frontend :** [https://khela-hobe-314p.vercel.app](https://khela-hobe-314p.vercel.app)
+- **Test Cases and Bug Report CSV:** [docs/khela-hobe-test-cases.csv](https://docs.google.com/document/d/1LCAvP_M48ggZja2i6etw4SlTrB-qrLxQCqvF-gEmYy8/edit?usp=sharing)
+
 
 ---
 
